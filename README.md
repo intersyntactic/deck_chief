@@ -60,6 +60,13 @@ on its subscription, so taking the same assignment twice is a no-op.
 
 - `LOGBOOK_READ_SOCKET`, `LOGBOOK_WRITE_SOCKET`: the logbook's sockets.
 - `FEED_DIR`: where each loop user's feed socket is made.
+- `UNIT_NAME_PREFIX`: the text this stack puts before each of its unit
+  names, separator included. `intersyntactic-enspyr-` names
+  `intersyntactic-enspyr-agent-loop@<loop user>`, `…-suit-wipe@<suit>`,
+  `…-program-contained@<suit>` and `…-program-open@<suit>`. Unit-name
+  characters (`A-Z a-z 0-9 : _ . -`), no `@`, ending in `-`; required, with
+  no default, so that one stack never starts or stops another's units.
+  program_driver reads the same setting for the same units.
 - `LOOP_LIMIT_PER_MODEL_SIGN_IN`: `sign-in:count` pairs, each sign-in once.
 - Exactly one of:
   - `POOL_SIZE=<n>`: the machine has `loop-1` to `loop-<n>` and `suit-1` to

@@ -33,7 +33,14 @@ String _setting(String name) =>
 Future<void> main() async {
   final readSocket = _setting('LOGBOOK_READ_SOCKET');
   final writeSocket = _setting('LOGBOOK_WRITE_SOCKET');
-  final machine = SystemdUnits();
+  final machine = SystemdUnits(
+    UnitNamePrefix.parse(_setting('UNIT_NAME_PREFIX')) ??
+        _stop(
+          badConfig,
+          "UNIT_NAME_PREFIX is not unit-name characters ending in '-', "
+          "with no '@'",
+        ),
+  );
   final UsersToHandOut usersToHandOut;
   try {
     usersToHandOut = UsersToHandOut.fromSettings(

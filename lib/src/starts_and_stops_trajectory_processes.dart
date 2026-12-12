@@ -26,17 +26,47 @@ final class StartOrStopFailed implements Exception {
   String toString() => 'StartOrStopFailed: $why';
 }
 
-/// The machine's template units, started and stopped by name with systemctl;
-/// polkit lets trajectory_runner's user touch these instances and nothing else.
+/// The text a stack puts before each of its unit names, separator included:
+/// `intersyntactic-enspyr-` names `intersyntactic-enspyr-agent-loop@…`.
+/// One or more of systemd's unit-name characters, no `@`, ending in `-`.
+final class UnitNamePrefix {
+  const UnitNamePrefix._(this.text);
+
+  static final _shape = RegExp(r'^[A-Za-z0-9:_.-]*-$');
+
+  /// [s] as a prefix; null when it is not one.
+  static UnitNamePrefix? parse(String s) =>
+      _shape.hasMatch(s) ? UnitNamePrefix._(s) : null;
+
+  final String text;
+
+  @override
+  bool operator ==(Object other) =>
+      other is UnitNamePrefix && other.text == text;
+
+  @override
+  int get hashCode => text.hashCode;
+
+  @override
+  String toString() => text;
+}
+
+/// The machine's template units, named under this stack's [UnitNamePrefix],
+/// started and stopped with systemctl; polkit lets trajectory_runner's user
+/// touch these instances and nothing else.
 final class SystemdUnits implements StartsAndStopsTrajectoryProcesses {
-  SystemdUnits({
+  SystemdUnits(
+    this._prefix, {
     Future<ProcessResult> Function(List<String> arguments)? systemctl,
   }) : _systemctl =
            systemctl ??
            ((arguments) =>
                Process.run('systemctl', ['--no-ask-password', ...arguments]));
 
+  final UnitNamePrefix _prefix;
   final Future<ProcessResult> Function(List<String> arguments) _systemctl;
+
+  String _named(String role, Object instance) => '$_prefix$role@$instance';
 
   Future<void> _run(List<String> arguments) async {
     final result = await _systemctl(arguments);
@@ -48,16 +78,16 @@ final class SystemdUnits implements StartsAndStopsTrajectoryProcesses {
     }
   }
 
-  static String _unit(ProgramsNetwork network, Suit suit) => switch (network) {
-    ProgramsNetwork.noNetworkOfTheirOwn => 'program-contained@$suit',
-    ProgramsNetwork.sharesThisMachinesNetwork => 'program-open@$suit',
+  String _unit(ProgramsNetwork network, Suit suit) => switch (network) {
+    ProgramsNetwork.noNetworkOfTheirOwn => _named('program-contained', suit),
+    ProgramsNetwork.sharesThisMachinesNetwork => _named('program-open', suit),
   };
 
   /// Stops [suit]'s programs, then empties its home and ends every process
   /// running as it. Only a pooled suit is ever wiped.
   Future<void> wipeSuit(PooledSuit suit) async {
     await closeSuitPrograms(suit);
-    await _run(['start', 'suit-wipe@$suit']);
+    await _run(['start', _named('suit-wipe', suit)]);
   }
 
   @override
@@ -72,9 +102,9 @@ final class SystemdUnits implements StartsAndStopsTrajectoryProcesses {
 
   @override
   Future<void> startTrajectoryLoop(LoopUser user) =>
-      _run(['start', 'agent-loop@$user']);
+      _run(['start', _named('agent-loop', user)]);
 
   @override
   Future<void> stopTrajectoryLoop(LoopUser user) =>
-      _run(['stop', 'agent-loop@$user']);
+      _run(['stop', _named('agent-loop', user)]);
 }

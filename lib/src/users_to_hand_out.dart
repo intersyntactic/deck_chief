@@ -21,7 +21,7 @@ sealed class UsersToHandOut {
   static UsersToHandOut fromSettings({
     required String? poolSize,
     required String? oneUser,
-    Future<void> Function(PooledSuit suit)? wipeSuit,
+    required Future<void> Function(PooledSuit suit) wipeSuit,
   }) => switch ((poolSize, oneUser)) {
     (final size?, null) => switch (int.tryParse(size)) {
       final n? when n >= 1 => UserPools(size: n, wipeSuit: wipeSuit),
@@ -102,16 +102,11 @@ sealed class UsersToHandOut {
 /// Pools of `loop-<n>` and `suit-<n>`, the same size, each trajectory taking
 /// one of each. A suit is wiped before it is handed out.
 final class UserPools extends UsersToHandOut {
-  UserPools({
-    required int size,
-    Future<void> Function(PooledSuit suit)? wipeSuit,
-  }) : _all = [
-         for (var n = 1; n <= size; n++) PooledLoopUser.parse('loop-$n')!,
-       ],
-       _freeSuits = SplayTreeSet.of([
-         for (var n = 1; n <= size; n++) PooledSuit.parse('suit-$n')!,
-       ], (a, b) => a.n.compareTo(b.n)),
-       _wipeSuit = wipeSuit ?? SystemdUnits().wipeSuit {
+  UserPools({required int size, required this._wipeSuit})
+    : _all = [for (var n = 1; n <= size; n++) PooledLoopUser.parse('loop-$n')!],
+      _freeSuits = SplayTreeSet.of([
+        for (var n = 1; n <= size; n++) PooledSuit.parse('suit-$n')!,
+      ], (a, b) => a.n.compareTo(b.n)) {
     _freeLoops.addAll(_all);
   }
 
