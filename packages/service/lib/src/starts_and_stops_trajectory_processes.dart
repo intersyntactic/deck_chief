@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:is_flight_rules/is_flight_rules.dart' show ProgramsNetwork;
 import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart';
 
-/// What trajectory_runner asks of the machine for a trajectory. Each call throws
+/// What the deck chief asks of the machine for a trajectory. Each call throws
 /// [StartOrStopFailed] when it did not do what it says.
 abstract interface class StartsAndStopsTrajectoryProcesses {
   Future<void> openSuitPrograms(Suit suit, ProgramsNetwork network);
@@ -27,7 +27,7 @@ final class StartOrStopFailed implements Exception {
 }
 
 /// The machine's template units, started and stopped by name with systemctl;
-/// polkit lets trajectory_runner's user touch these instances and nothing else.
+/// polkit lets the deck chief's user touch these instances and nothing else.
 final class SystemdUnits implements StartsAndStopsTrajectoryProcesses {
   SystemdUnits({
     Future<ProcessResult> Function(List<String> arguments)? systemctl,

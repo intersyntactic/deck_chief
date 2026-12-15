@@ -1,6 +1,6 @@
-# is_trajectory_runner_format
+# is_deck_chief_entries
 
-The logbook entries trajectory_runner writes, as types every reader shares.
+The logbook entries the deck chief writes, as types every reader shares.
 Each reads an entry's body strictly and writes back the same bytes.
 
 - `UsersAssignedToTrajectory`: kind `users-assigned-to-trajectory`. Hands a

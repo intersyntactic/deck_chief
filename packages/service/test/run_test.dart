@@ -7,7 +7,7 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_docking_station_format/is_docking_station_format.dart'
+import 'package:is_docking_station_entries/is_docking_station_entries.dart'
     show
         AdmissionDecision,
         CallSettingsChosen,
@@ -53,7 +53,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
-import 'package:is_trajectory_runner_service/is_trajectory_runner_service.dart';
+import 'package:is_deck_chief_service/is_deck_chief_service.dart';
 import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
     show LoopUser, OneUser, Suit;
 import 'package:is_shapes/is_shapes.dart'
@@ -65,7 +65,7 @@ import 'package:is_shapes/is_shapes.dart'
         PersonName,
         RuleName,
         TrajectoryId;
-import 'package:is_trajectory_runner_format/is_trajectory_runner_format.dart'
+import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
     show UsersAssignedToTrajectory, WaitingToStart;
 import 'package:test/test.dart';
 
@@ -274,7 +274,7 @@ void main() {
     return entry(kind, null, body);
   }
 
-  // A logbook that takes what trajectory_runner sends and hands it back on the
+  // A logbook that takes what the deck chief sends and hands it back on the
   // subscription.
   ({
     StreamController<Subscribed> logbook,
@@ -296,7 +296,7 @@ void main() {
     final delivered = <(TrajectoryId, Entry)>[];
     final scheduled = <(Duration, void Function())>[];
     final router = TrajectoryRouter();
-    final run = runTrajectoryRunner(
+    final run = runDeckChief(
       subscribe: () => logbook.stream,
       send: (kind, previous, body) async {
         final e = entry(kind, previous, body);
@@ -482,7 +482,7 @@ void main() {
   });
 
   test(
-    'after a restart, a loop whose trajectory closed while trajectory_runner '
+    'after a restart, a loop whose trajectory closed while the deck chief '
     'was down is stopped once caught up, before its user is handed out '
     'again',
     () async {

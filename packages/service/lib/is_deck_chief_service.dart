@@ -1,4 +1,4 @@
-/// trajectory_runner: runs each trajectory on this machine, its agent loop as
+/// The deck chief: runs each trajectory on this machine, its agent loop as
 /// a loop user of its own and its programs in a suit of its own, recording
 /// each handout.
 library;

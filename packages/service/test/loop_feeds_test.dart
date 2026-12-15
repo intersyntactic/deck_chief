@@ -6,15 +6,15 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_docking_station_format/is_docking_station_format.dart'
+import 'package:is_docking_station_entries/is_docking_station_entries.dart'
     show DockingStationEntryKind;
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
-import 'package:is_trajectory_runner_service/is_trajectory_runner_service.dart';
+import 'package:is_deck_chief_service/is_deck_chief_service.dart';
 import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
     show LoopUser;
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
-import 'package:is_trajectory_runner_format/is_trajectory_runner_format.dart'
+import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
     show UsersAssignedToTrajectory;
 import 'package:test/test.dart';
 
