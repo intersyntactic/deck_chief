@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:is_logbook_client/is_logbook_client.dart';
-import 'package:is_trajectory_runner_service/is_trajectory_runner_service.dart';
+import 'package:is_deck_chief_service/is_deck_chief_service.dart';
 
 /// Exit status for a missing or unreadable setting; systemd should not
 /// restart on it.
@@ -68,12 +68,12 @@ Future<void> main() async {
   stdout.writeln(startupLine);
 
   try {
-    await runTrajectoryRunner(
+    await runDeckChief(
       subscribe: reader.subscribe,
       send: (kind, previous, body) async =>
           switch (await writer.write(kind, body, previous: previous)) {
             Written(:final entry) || AlreadyRecorded(:final entry) => entry,
-            // Everything trajectory_runner writes starts a chain of its own.
+            // Everything the deck chief writes starts a chain of its own.
             NotTip(:final tip) => throw StateError('$kind: not tip, $tip is'),
             WriteRefused(:final why) => _stop(badConfig, '$kind refused: $why'),
             WriteFailed(:final why) => _stop(

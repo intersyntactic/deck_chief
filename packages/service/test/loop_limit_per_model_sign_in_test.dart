@@ -1,4 +1,4 @@
-import 'package:is_trajectory_runner_service/is_trajectory_runner_service.dart';
+import 'package:is_deck_chief_service/is_deck_chief_service.dart';
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show ModelSignInName;
 import 'package:test/test.dart';

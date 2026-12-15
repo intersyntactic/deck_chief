@@ -1,10 +1,10 @@
-# trajectory_runner
+# The deck chief
 
 Runs each trajectory on this machine, from bring-up to teardown. The docking
-station decides that a trajectory starts; trajectory_runner gives it what it
+station decides that a trajectory starts; the deck chief gives it what it
 runs as, starts its processes, feeds its agent loop, and takes it all down
 when the trajectory or its mission ends. It runs as an OS user of its own,
-`trajectory-runner`.
+`trajectory-runner`, and its program is `bin/trajectory_runner.dart`.
 
 ## What it does
 
@@ -27,11 +27,11 @@ done: a loop still running is left running.
 
 ## The loops' feed
 
-A loop never reads the logbook itself. trajectory_runner serves each loop
+A loop never reads the logbook itself. The deck chief serves each loop
 user a socket, `<FEED_DIR>/<loop user>/feed.sock`, that answers the
 logbook's `subscribe` with the entries of the trajectory that user holds and
 no other's: its history first, then each new entry. That routing is what
-keeps a loop from reading another conversation, so trajectory_runner reads
+keeps a loop from reading another conversation, so the deck chief reads
 every kind (`reads: trajectory-runner *` in the logbook's senders).
 
 ## Waiting to start
@@ -53,7 +53,7 @@ is brought up oldest first. A new rules version never stops a running loop.
 
 Written only by `trajectory-runner`. It starts the trajectory's chain: the
 logbook takes the chain's later entries only from the loop user it names,
-until the trajectory closes. trajectory_runner reads its own entries back
+until the trajectory closes. The deck chief reads its own entries back
 on its subscription, so taking the same assignment twice is a no-op.
 
 ## Settings

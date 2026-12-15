@@ -1,11 +1,11 @@
 name: test
 
 # One workspace, two packages: the service, which is publish_to: none, and
-# is_trajectory_runner_format, the entries it writes, published to pub.dev.
+# is_deck_chief_entries, the entries it writes, published to pub.dev.
 # Each program in the service's bin/ and tool/ is compiled, which catches a
 # dependency that breaks the build but not the analyzer; the format gets a
 # publish dry run, which catches a package pub.dev would refuse. Linux only,
-# where trajectory_runner runs: its tests bind real Unix sockets for the loop
+# where the deck chief runs: its tests bind real Unix sockets for the loop
 # feeds but never read the peer's credentials, so macOS would check nothing
 # more. Weekly as well, because a new runner image or Dart SDK can break what
 # passes here with no change in the repo.
@@ -27,7 +27,7 @@ jobs:
       - run: dart pub get
       - run: dart analyze --fatal-infos
       - run: dart test
-        working-directory: packages/format
+        working-directory: packages/entries
       - run: dart test
         working-directory: packages/service
       - run: |
@@ -35,4 +35,4 @@ jobs:
           dart compile exe tool/find_unreadable_users_assigned.dart -o "$RUNNER_TEMP/find_unreadable_users_assigned"
         working-directory: packages/service
       - run: dart pub publish --dry-run
-        working-directory: packages/format
+        working-directory: packages/entries

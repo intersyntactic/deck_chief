@@ -3,7 +3,7 @@ import 'dart:collection';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart';
 import 'package:is_shapes/is_shapes.dart' show MissionId, TrajectoryId;
-import 'package:is_trajectory_runner_format/is_trajectory_runner_format.dart'
+import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
     show UsersAssignedToTrajectory;
 
 import 'starts_and_stops_trajectory_processes.dart';
@@ -84,7 +84,7 @@ sealed class UsersToHandOut {
   /// Takes [users], recorded at [root]. False, taking nothing, when this box
   /// does not hand them out, when another trajectory holds either, or when
   /// their trajectory already holds others. Taking the users a trajectory
-  /// already holds is done already: what trajectory_runner sends comes back on
+  /// already holds is done already: what the deck chief sends comes back on
   /// its subscription.
   bool take(UsersAssignedToTrajectory users, ObjectId root);
 

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:is_trajectory_runner_format/is_trajectory_runner_format.dart';
+import 'package:is_deck_chief_entries/is_deck_chief_entries.dart';
 import 'package:test/test.dart';
 
 Uint8List bytes(String s) => Uint8List.fromList(utf8.encode(s));

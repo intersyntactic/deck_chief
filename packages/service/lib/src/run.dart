@@ -29,7 +29,7 @@ import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
 import 'package:is_shapes/is_shapes.dart' show MissionId, TrajectoryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show ProposalCheck;
-import 'package:is_trajectory_runner_format/is_trajectory_runner_format.dart'
+import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
     show UsersAssignedToTrajectory, WaitingToStart;
 
 import 'loop_limit_per_model_sign_in.dart';
@@ -68,7 +68,7 @@ typedef _Started = ({
 ///
 /// Entries on a live trajectory's chain are kept in [router]; once caught
 /// up, each is also handed to [deliver].
-Future<void> runTrajectoryRunner({
+Future<void> runDeckChief({
   required Stream<Subscribed> Function() subscribe,
   required Future<ObjectId> Function(
     SenderWritableKind kind,
@@ -393,7 +393,7 @@ Future<void> runTrajectoryRunner({
         }
       case CaughtUp():
         caughtUp = true;
-        // A trajectory closed while trajectory_runner was down was freed in the
+        // A trajectory closed while the deck chief was down was freed in the
         // replay without its loop stopped, so nothing unheld may run on.
         final (:loopUsers, :suits) = usersToHandOut.unheld;
         await stopEach(loopUsers, suits);
@@ -423,7 +423,7 @@ Future<void> runTrajectoryRunner({
 
 void _later(Duration after, void Function() then) => Timer(after, then);
 
-/// An entry trajectory_runner cannot read, such as one written under rules
+/// An entry the deck chief cannot read, such as one written under rules
 /// this version no longer reads. Reading the logbook again meets it again.
 final class EntryUnreadable implements Exception {
   const EntryUnreadable(this.entry, this.why);

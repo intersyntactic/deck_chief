@@ -1,4 +1,4 @@
-/// The logbook entries trajectory_runner writes. Each one roots a chain of
+/// The logbook entries the deck chief writes. Each one roots a chain of
 /// its own.
 library;
 
