@@ -8,7 +8,7 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart'
     show decodeJsonRefusingDuplicateKeysAndUnsafeIntegers;
-import 'package:is_trajectory_runner_api/is_trajectory_runner_api.dart'
+import 'package:is_trajectory_runner_format/is_trajectory_runner_format.dart'
     show UsersAssignedToTrajectory;
 
 Future<void> main() async {

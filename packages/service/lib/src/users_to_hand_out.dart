@@ -3,7 +3,7 @@ import 'dart:collection';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart';
 import 'package:is_shapes/is_shapes.dart' show MissionId, TrajectoryId;
-import 'package:is_trajectory_runner_api/is_trajectory_runner_api.dart'
+import 'package:is_trajectory_runner_format/is_trajectory_runner_format.dart'
     show UsersAssignedToTrajectory;
 
 import 'starts_and_stops_trajectory_processes.dart';
