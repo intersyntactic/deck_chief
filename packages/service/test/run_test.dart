@@ -5,19 +5,39 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_docking_station_api/is_docking_station_api.dart'
+import 'package:is_docking_station_format/is_docking_station_format.dart'
     show
+        AdmissionDecision,
         CallSettingsChosen,
-        ChosenInDialog,
+        DeliveryItem,
         DockingStationEntryKind,
+        JoinIntoMission,
         MissionEnded,
         OperatorName,
         RelayedEventUnreadable,
+        SaidOnTrajectory,
+        SaidStartsTrajectory,
+        StartsMission,
+        TrajectoryClosedBecausePersonAsked,
         TrajectoryClosedByOperator,
         encodeDecision;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem;
+    show
+        AddressInExternalSystem,
+        ConversationKind,
+        SourceMessageId,
+        UserSaid;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show
+        ActorsJoinedAddress,
+        ChosenInDialog,
+        EventKey,
+        MessageSaid,
+        PersonAskedToCloseTrajectory,
+        WhetherForTheAgent,
+        WhetherSaidByAPerson;
 import 'package:is_flight_rules/is_flight_rules.dart'
     show
         AnyEffort,
@@ -33,7 +53,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
-import 'package:is_trajectory_runner/is_trajectory_runner.dart';
+import 'package:is_trajectory_runner_service/is_trajectory_runner_service.dart';
 import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
     show LoopUser, OneUser, Suit;
 import 'package:is_shapes/is_shapes.dart'
@@ -45,7 +65,7 @@ import 'package:is_shapes/is_shapes.dart'
         PersonName,
         RuleName,
         TrajectoryId;
-import 'package:is_trajectory_runner_api/is_trajectory_runner_api.dart'
+import 'package:is_trajectory_runner_format/is_trajectory_runner_format.dart'
     show UsersAssignedToTrajectory, WaitingToStart;
 import 'package:test/test.dart';
 
@@ -127,106 +147,117 @@ void main() {
   }
 
   // A makeup with no programs and no given tools.
-  final makeupJson = jsonEncode(
-    TrajectoryMakeup.of(
-      programsNetwork: ProgramsNetwork.noNetworkOfTheirOwn,
-      programsItMayRun: const [],
-      programsItNeeds: const [],
-      givenTools: const [],
-    )!.toJson(),
+  final makeup = JsonObject.decode(
+    jsonEncode(
+      TrajectoryMakeup.of(
+        programsNetwork: ProgramsNetwork.noNetworkOfTheirOwn,
+        programsItMayRun: const [],
+        programsItNeeds: const [],
+        givenTools: const [],
+      )!.toJson(),
+    ),
+  );
+
+  final person = ActorId.parse('teams:t/p')!;
+  final channel = AddressInExternalSystem.parse('teams:19:x')!;
+
+  // The relayed event numbered [n], alone in its delivery. [n] keeps each
+  // decision's bytes, and so its ids, its own.
+  DeliveryItem event(int n) => DeliveryItem.first(
+    ObjectId.parse(n.toRadixString(16).padLeft(64, '0'))!,
+  );
+
+  // [decision] as the docking station writes it.
+  Entry decided(AdmissionDecision decision) {
+    final (kind, body) = encodeDecision(decision);
+    return entry(kind, null, body);
+  }
+
+  // Something the person said in the thread [threadOf] names for [n].
+  MessageSaid saidIn(int n) => MessageSaid(
+    addressInExternalSystem: AddressInExternalSystem.parse(threadOf(n))!,
+    containingAddress: channel,
+    addressedTo: null,
+    replyEndpoint: null,
+    key: EventKey.parse('message:$n')!,
+    node: UserSaid(
+      author: person,
+      source: SourceMessageId.parse('19:x;messageid=$n|1')!,
+      text: 'hi',
+    ),
+    conversationKind: ConversationKind.groupChat,
+    forTheAgent: WhetherForTheAgent.mentionsTheAgent,
+    byAPerson: WhetherSaidByAPerson.saidByAPerson,
   );
 
   // An admission that starts a mission and its first trajectory, in the
-  // thread [threadOf] names, made up of [makeupJson] or [makeup] when given.
-  // [n] keeps each one's bytes, and so its ids, its own.
-  Entry admitted(int n, {String? makeup}) => entry(
-    DockingStationEntryKind.eventAdmittedToMission,
-    null,
-    Uint8List.fromList(
-      utf8.encode(
-        '{"decisionFormat":2,"event":"${n.toRadixString(16).padLeft(64, '0')}","by":"rules",'
-        '"translatedEvent":{"case":"message-said",'
-        '"addressInExternalSystem":"${threadOf(n)}",'
-        '"containingAddress":"teams:19:x",'
-        '"key":"message:$n","node":{"shape":"UserSaid",'
-        '"author":"teams:t/p","source":"19:x;messageid=$n|1","text":"hi"}},'
-        '"startsTrajectory":true,"startsMission":true,'
-        '"trajectoryMakeup":${makeup ?? makeupJson},'
-        '"startsTurn":true}',
-      ),
+  // thread [threadOf] names, made up of [makeup] or [madeUpOf] when given.
+  Entry admitted(int n, {JsonObject? madeUpOf}) => decided(
+    SaidStartsTrajectory(
+      event(n),
+      by: DecidedBy.rules,
+      translatedEvent: saidIn(n),
+      mission: const StartsMission(),
+      trajectoryMakeup: madeUpOf ?? makeup,
     ),
   );
 
-  // Something said on [trajectory], [n] keeping its bytes its own.
-  Entry saidOn(int n, TrajectoryId trajectory) => entry(
-    DockingStationEntryKind.eventAdmittedToMission,
-    null,
-    Uint8List.fromList(
-      utf8.encode(
-        '{"decisionFormat":2,"event":"${n.toRadixString(16).padLeft(64, '0')}","by":"rules",'
-        '"translatedEvent":{"case":"message-said",'
-        '"addressInExternalSystem":"teams:19:x;messageid=$n",'
-        '"containingAddress":"teams:19:x",'
-        '"key":"message:$n","node":{"shape":"UserSaid",'
-        '"author":"teams:t/p","source":"19:x;messageid=$n|1","text":"hi"}},'
-        '"trajectory":"${trajectory.hex}","startsTurn":true}',
-      ),
+  // Something said on [trajectory], numbered [n].
+  Entry saidOn(int n, TrajectoryId trajectory) => decided(
+    SaidOnTrajectory(
+      event(n),
+      by: DecidedBy.rules,
+      translatedEvent: saidIn(n),
+      trajectory: trajectory,
+      startsTurn: true,
     ),
   );
 
-  // Someone joining the thread [mission] is in, [n] keeping its bytes its own.
-  Entry joined(int n, MissionId mission) => entry(
-    DockingStationEntryKind.eventAdmittedToMission,
-    null,
-    Uint8List.fromList(
-      utf8.encode(
-        '{"decisionFormat":2,"event":"${n.toRadixString(16).padLeft(64, '0')}","by":"rules",'
-        '"translatedEvent":{"case":"actors-joined-address",'
-        '"addressInExternalSystem":"teams:19:x",'
-        '"key":"join:$n","joiners":["teams:t/q"]},'
-        '"mission":"${mission.hex}"}',
-      ),
+  // Someone joining the thread [mission] is in, numbered [n].
+  Entry joined(int n, MissionId mission) => decided(
+    JoinIntoMission(
+      event(n),
+      by: DecidedBy.rules,
+      translatedEvent: ActorsJoinedAddress.of(
+        addressInExternalSystem: channel,
+        containingAddress: null,
+        addressedTo: null,
+        replyEndpoint: null,
+        from: null,
+        key: EventKey.parse('join:$n')!,
+        joiners: [ActorId.parse('teams:t/q')!],
+      )!,
+      mission: mission,
     ),
   );
 
-  Entry notAdmitted() {
-    final (kind, body) = encodeDecision(
-      RelayedEventUnreadable(ObjectId.parse('f6' * 32)!, by: DecidedBy.rules),
-    );
-    return entry(kind, null, body);
-  }
+  Entry notAdmitted() =>
+      decided(RelayedEventUnreadable(event(0xf6), by: DecidedBy.rules));
 
-  Entry ended(MissionId mission) {
-    final (kind, body) = encodeDecision(
-      MissionEnded(
-        ObjectId.parse('e5' * 32)!,
-        by: DecidedBy.rules,
-        mission: mission,
-      ),
-    );
-    return entry(kind, null, body);
-  }
+  Entry ended(MissionId mission) =>
+      decided(MissionEnded(event(0xe5), by: DecidedBy.rules, mission: mission));
 
   TrajectoryId trajectoryOf(Entry admitted) =>
       TrajectoryId.startedBy(admitted.entryId);
   MissionId missionOf(Entry admitted) => MissionId.startedBy(admitted.entryId);
 
-  // A person's close of [admitted]'s trajectory.
-  Entry closed(Entry admitted, int n) => entry(
-    DockingStationEntryKind.trajectoryClosed,
-    null,
-    Uint8List.fromList(
-      utf8.encode(
-        '{"decisionFormat":2,"event":"${(0xc000 + n).toRadixString(16).padLeft(64, '0')}",'
-        '"by":"rules","translatedEvent":'
-        '{"case":"person-asked-to-close-trajectory",'
-        '"addressInExternalSystem":"teams:19:x;messageid=$n",'
-        '"containingAddress":"teams:19:x","key":"invoke:$n",'
-        '"from":"teams:t/p","message":"19:x;messageid=$n|1",'
-        '"trajectory":"${trajectoryOf(admitted).hex}"},'
-        '"trajectory":"${trajectoryOf(admitted).hex}",'
-        '"mission":"${missionOf(admitted).hex}"}',
+  // A person's close of [admitted]'s trajectory, numbered [n].
+  Entry closed(Entry admitted, int n) => decided(
+    TrajectoryClosedBecausePersonAsked(
+      event(0xc000 + n),
+      by: DecidedBy.rules,
+      translatedEvent: PersonAskedToCloseTrajectory(
+        addressInExternalSystem: AddressInExternalSystem.parse(threadOf(n))!,
+        containingAddress: channel,
+        addressedTo: null,
+        replyEndpoint: null,
+        from: person,
+        key: EventKey.parse('invoke:$n')!,
+        message: SourceMessageId.parse('19:x;messageid=$n|1')!,
+        trajectory: trajectoryOf(admitted),
       ),
+      trajectory: trajectoryOf(admitted),
+      mission: missionOf(admitted),
     ),
   );
 
@@ -388,7 +419,7 @@ void main() {
         utf8.encode(
           jsonEncode(
             CallSettingsChosen(
-              event: ObjectId.parse('c5' * 32)!,
+              event: event(0xc5),
               chooser: ActorId.parse('teams:t/p')!,
               settings: ModelAndSignIn(
                 signIn: ModelSignInName.parse('team')!,
@@ -422,7 +453,7 @@ void main() {
       'in the backlog and as the head it caught up to', () async {
     final l = runner(users: 1, loopLimits: 'team:4');
     Entry readRecord(String kind, String reader) => entry(
-      Kind.parse(kind)!,
+      Kind.read(kind)!,
       null,
       Uint8List.fromList(utf8.encode(jsonEncode({'reader': reader}))),
     );
@@ -993,7 +1024,10 @@ void main() {
   test('an admission whose makeup this version cannot read stops it, naming '
       'the entry', () async {
     final l = runner(users: 1, loopLimits: 'team:4');
-    final old = admitted(1, makeup: '{"whatMayLeaveThisMachine":{}}');
+    final old = admitted(
+      1,
+      madeUpOf: JsonObject.decode('{"whatMayLeaveThisMachine":{}}'),
+    );
     final stopped = expectLater(
       l.run,
       throwsA(isA<EntryUnreadable>().having((e) => e.entry, 'entry', old.id)),

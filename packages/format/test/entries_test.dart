@@ -1,0 +1,87 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:is_trajectory_runner_format/is_trajectory_runner_format.dart';
+import 'package:test/test.dart';
+
+Uint8List bytes(String s) => Uint8List.fromList(utf8.encode(s));
+
+void main() {
+  final t = 'a1' * 32;
+  final m = 'b2' * 32;
+
+  group('UsersAssignedToTrajectory', () {
+    final literal =
+        '{"trajectory":"$t","mission":"$m","loopUser":"loop-3","suit":"suit-7"}';
+
+    test('a body the logbook stores round-trips byte for byte', () {
+      final read = UsersAssignedToTrajectory.parse(bytes(literal))!;
+      expect(read.trajectory.hex, t);
+      expect(read.mission.hex, m);
+      expect(read.loopUser.name, 'loop-3');
+      expect(read.suit.name, 'suit-7');
+      expect(read.toBody(), bytes(literal));
+    });
+
+    test('root is a loop user and a suit', () {
+      final root = literal
+          .replaceFirst('loop-3', 'root')
+          .replaceFirst('suit-7', 'root');
+      expect(
+        UsersAssignedToTrajectory.parse(bytes(root))!.toBody(),
+        bytes(root),
+      );
+    });
+
+    test('its kind is users-assigned-to-trajectory', () {
+      expect(
+        UsersAssignedToTrajectory.kind.name,
+        'users-assigned-to-trajectory',
+      );
+    });
+
+    for (final (why, body) in [
+      ('a fifth field', literal.replaceFirst('}', ',"x":1}')),
+      (
+        'a missing suit',
+        '{"trajectory":"$t","mission":"$m","loopUser":"loop-3"}',
+      ),
+      ('a loop user no pool names', literal.replaceFirst('loop-3', 'nick')),
+      ('a suit no pool names', literal.replaceFirst('suit-7', '-rf')),
+      ('an upper-case trajectory', literal.replaceFirst(t, t.toUpperCase())),
+      ('a short mission', literal.replaceFirst(m, 'b2')),
+      ('a repeated key', literal.replaceFirst('}', ',"suit":"suit-7"}')),
+      ('a list', '[]'),
+      ('bytes that are not UTF-8', null),
+    ]) {
+      test('$why is no body of it', () {
+        final b = body == null ? Uint8List.fromList([0xff, 0xfe]) : bytes(body);
+        expect(UsersAssignedToTrajectory.parse(b), isNull);
+      });
+    }
+  });
+
+  group('WaitingToStart', () {
+    final literal = '{"trajectory":"$t"}';
+
+    test('a body round-trips byte for byte', () {
+      final read = WaitingToStart.parse(bytes(literal))!;
+      expect(read.trajectory.hex, t);
+      expect(read.toBody(), bytes(literal));
+    });
+
+    test('its kind is waiting-to-start', () {
+      expect(WaitingToStart.kind.name, 'waiting-to-start');
+    });
+
+    for (final (why, body) in [
+      ('a second field', '{"trajectory":"$t","mission":"$m"}'),
+      ('no trajectory', '{}'),
+      ('a trajectory that is not one', '{"trajectory":"x"}'),
+    ]) {
+      test('$why is no body of it', () {
+        expect(WaitingToStart.parse(bytes(body)), isNull);
+      });
+    }
+  });
+}

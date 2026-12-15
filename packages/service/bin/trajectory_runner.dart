@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:is_logbook_client/is_logbook_client.dart';
-import 'package:is_trajectory_runner/is_trajectory_runner.dart';
+import 'package:is_trajectory_runner_service/is_trajectory_runner_service.dart';
 
 /// Exit status for a missing or unreadable setting; systemd should not
 /// restart on it.

@@ -3,7 +3,7 @@ import 'dart:math' show min;
 import 'dart:typed_data';
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_docking_station_api/trajectory_followers.dart'
+import 'package:is_docking_station_format/trajectory_followers.dart'
     show
         CallSettingsChosenRead,
         EventGoesOnTrajectory,
@@ -20,7 +20,8 @@ import 'package:is_flight_rules/is_flight_rules.dart'
     show RulesTable, RulesVersion, TrajectoryAddress, TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, Subscribed;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_format/is_logbook_format.dart'
+    show SenderWritableKind;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show ModelSignInName;
 import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
@@ -28,7 +29,7 @@ import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
 import 'package:is_shapes/is_shapes.dart' show MissionId, TrajectoryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show ProposalCheck;
-import 'package:is_trajectory_runner_api/is_trajectory_runner_api.dart'
+import 'package:is_trajectory_runner_format/is_trajectory_runner_format.dart'
     show UsersAssignedToTrajectory, WaitingToStart;
 
 import 'loop_limit_per_model_sign_in.dart';
@@ -70,7 +71,7 @@ typedef _Started = ({
 Future<void> runTrajectoryRunner({
   required Stream<Subscribed> Function() subscribe,
   required Future<ObjectId> Function(
-    Kind kind,
+    SenderWritableKind kind,
     ObjectId? previous,
     Uint8List body,
   )
