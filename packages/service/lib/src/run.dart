@@ -3,7 +3,7 @@ import 'dart:math' show min;
 import 'dart:typed_data';
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_docking_station_format/trajectory_followers.dart'
+import 'package:is_docking_station_entries/trajectory_followers.dart'
     show
         CallSettingsChosenRead,
         EventGoesOnTrajectory,

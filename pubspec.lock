@@ -177,14 +177,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.11.0"
-  is_docking_station_format:
+  is_docking_station_entries:
     dependency: transitive
     description:
-      name: is_docking_station_format
-      sha256: "94c3fbe52430e45ce58666d7697c09c5fe6749572579701f8ec35327b6764e36"
+      name: is_docking_station_entries
+      sha256: "06c27c3a7c530de94331ce026311e16c5ee4a7e8371b2ad126f7637de5c9e31e"
       url: "https://pub.dev"
     source: hosted
-    version: "0.33.0"
+    version: "0.34.0"
   is_flight_rules:
     dependency: transitive
     description:
