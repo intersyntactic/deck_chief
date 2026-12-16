@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
-import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 
 /// [trajectory] has started and its work has not begun: no loop has room
 /// for it, or no loop user or suit is free. Written once, before the
@@ -19,7 +19,7 @@ final class WaitingToStart {
   /// anything but exactly a valid `trajectory`.
   static WaitingToStart fromJson(JsonObject json) => json.strictly(
     (r) => WaitingToStart(
-      r.parsed('trajectory', TrajectoryId.parse, 'a trajectory'),
+      r.parsed('trajectory', TrajectoryId.parse, WantedPhrase('a trajectory')),
     ),
   );
 
