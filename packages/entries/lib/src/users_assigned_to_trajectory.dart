@@ -2,10 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
-import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
+import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
     show LoopUser, Suit;
-import 'package:is_shapes/is_shapes.dart' show MissionId, TrajectoryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
+    show MissionId, TrajectoryId;
 
 /// The entry that hands [trajectory], in [mission], its [loopUser] and
 /// [suit], and roots the trajectory's chain. The logbook takes the chain's
@@ -24,10 +25,18 @@ final class UsersAssignedToTrajectory {
   /// anything but exactly these four fields, each valid.
   static UsersAssignedToTrajectory fromJson(JsonObject json) => json.strictly(
     (r) => UsersAssignedToTrajectory(
-      trajectory: r.parsed('trajectory', TrajectoryId.parse, 'a trajectory'),
-      mission: r.parsed('mission', MissionId.parse, 'a mission'),
-      loopUser: r.parsed('loopUser', LoopUser.parse, 'a loop user'),
-      suit: r.parsed('suit', Suit.parse, 'a suit'),
+      trajectory: r.parsed(
+        'trajectory',
+        TrajectoryId.parse,
+        WantedPhrase('a trajectory'),
+      ),
+      mission: r.parsed('mission', MissionId.parse, WantedPhrase('a mission')),
+      loopUser: r.parsed(
+        'loopUser',
+        LoopUser.parse,
+        WantedPhrase('a loop user'),
+      ),
+      suit: r.parsed('suit', Suit.parse, WantedPhrase('a suit')),
     ),
   );
 

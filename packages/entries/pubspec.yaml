@@ -2,19 +2,19 @@ name: is_deck_chief_entries
 description: >-
   The logbook entries the deck chief writes, as types every reader shares,
   so no reader keeps a decoder of its own.
-version: 0.2.0
-repository: https://github.com/intersyntactic/trajectory_runner
-issue_tracker: https://github.com/intersyntactic/trajectory_runner/issues
+version: 0.3.0
+repository: https://github.com/intersyntactic/deck_chief
+issue_tracker: https://github.com/intersyntactic/deck_chief/issues
 
 environment:
   sdk: ^3.13.0
 resolution: workspace
 
 dependencies:
-  checked_json: ^0.6.0
-  is_logbook_format: ^0.9.0
-  is_pool_user_vocabulary: ^0.2.0
-  is_shapes: ^0.8.0
+  checked_json: ^0.7.6
+  is_logbook_vocabulary: ^0.11.0
+  is_trajectory_os_user_vocabulary: ^0.3.0
+  is_node_vocabulary: ^0.1.0
 
 dev_dependencies:
   lints: ^6.1.0

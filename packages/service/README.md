@@ -4,14 +4,14 @@ Runs each trajectory on this machine, from bring-up to teardown. The docking
 station decides that a trajectory starts; the deck chief gives it what it
 runs as, starts its processes, feeds its agent loop, and takes it all down
 when the trajectory or its mission ends. It runs as an OS user of its own,
-`trajectory-runner`, and its program is `bin/trajectory_runner.dart`.
+`deck-chief`, and its program is `bin/deck_chief.dart`.
 
 ## What it does
 
 It reads every entry in the logbook from the start, then each new one. For
 each trajectory the docking station admits, it:
 
-1. hands it two users from pools made ahead of time: a **loop user**
+1. hands it two users made ahead of time: a **loop user**
    (`loop-<n>`), which runs the trajectory's agent loop and owns no files,
    and a **suit** (`suit-<n>`), which owns the trajectory's working tree and
    runs its programs. No two trajectories share either, and a suit is wiped
@@ -32,7 +32,7 @@ user a socket, `<FEED_DIR>/<loop user>/feed.sock`, that answers the
 logbook's `subscribe` with the entries of the trajectory that user holds and
 no other's: its history first, then each new entry. That routing is what
 keeps a loop from reading another conversation, so the deck chief reads
-every kind (`reads: trajectory-runner *` in the logbook's senders).
+every kind (`reads: deck-chief *` in the logbook's senders).
 
 ## Waiting to start
 
@@ -51,7 +51,7 @@ is brought up oldest first. A new rules version never stops a running loop.
     {"trajectory": <hex>, "mission": <hex>, "loopUser": "loop-<n>",
      "suit": "suit-<n>"}
 
-Written only by `trajectory-runner`. It starts the trajectory's chain: the
+Written only by `deck-chief`. It starts the trajectory's chain: the
 logbook takes the chain's later entries only from the loop user it names,
 until the trajectory closes. The deck chief reads its own entries back
 on its subscription, so taking the same assignment twice is a no-op.
@@ -62,8 +62,8 @@ on its subscription, so taking the same assignment twice is a no-op.
 - `FEED_DIR`: where each loop user's feed socket is made.
 - `LOOP_LIMIT_PER_MODEL_SIGN_IN`: `sign-in:count` pairs, each sign-in once.
 - Exactly one of:
-  - `POOL_SIZE=<n>`: the machine has `loop-1` to `loop-<n>` and `suit-1` to
-    `suit-<n>`;
+  - `LOOP_USERS_AND_SUITS_EACH=<n>`: the machine has `loop-1` to `loop-<n>`
+    and `suit-1` to `suit-<n>`;
   - `ONE_USER=root`: one person's own machine, where root is both the loop
     user and the suit, one trajectory runs at a time, and nothing is wiped.
 

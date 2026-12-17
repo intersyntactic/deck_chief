@@ -12,7 +12,7 @@ void main() {
 
   group('UsersAssignedToTrajectory', () {
     final literal =
-        '{"trajectory":"$t","mission":"$m","loopUser":"loop-3","suit":"suit-7"}';
+        '{"loopUser":"loop-3","mission":"$m","suit":"suit-7","trajectory":"$t"}';
 
     test('a body the logbook stores round-trips byte for byte', () {
       final read = UsersAssignedToTrajectory.parse(bytes(literal))!;
@@ -44,10 +44,10 @@ void main() {
       ('a fifth field', literal.replaceFirst('}', ',"x":1}')),
       (
         'a missing suit',
-        '{"trajectory":"$t","mission":"$m","loopUser":"loop-3"}',
+        '{"loopUser":"loop-3","mission":"$m","trajectory":"$t"}',
       ),
-      ('a loop user no pool names', literal.replaceFirst('loop-3', 'nick')),
-      ('a suit no pool names', literal.replaceFirst('suit-7', '-rf')),
+      ('a loop user with no such name', literal.replaceFirst('loop-3', 'nick')),
+      ('a suit with no such name', literal.replaceFirst('suit-7', '-rf')),
       ('an upper-case trajectory', literal.replaceFirst(t, t.toUpperCase())),
       ('a short mission', literal.replaceFirst(m, 'b2')),
       ('a repeated key', literal.replaceFirst('}', ',"suit":"suit-7"}')),

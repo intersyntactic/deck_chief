@@ -1,19 +1,19 @@
-// A box's settings pick pools or root alone, and only one of them.
+// A box's settings pick numbered users or root alone, and only one of them.
 import 'package:is_deck_chief_service/is_deck_chief_service.dart';
-import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart';
+import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart';
 import 'package:test/test.dart';
 
 void main() {
-  UsersToHandOut from(String? poolSize, String? oneUser) =>
+  UsersToHandOut from(String? loopUsersAndSuitsEach, String? oneUser) =>
       UsersToHandOut.fromSettings(
-        poolSize: poolSize,
+        loopUsersAndSuitsEach: loopUsersAndSuitsEach,
         oneUser: oneUser,
         wipeSuit: (_) async {},
       );
 
-  test('POOL_SIZE alone makes pools of that size', () {
+  test('LOOP_USERS_AND_SUITS_EACH alone makes that many loop users', () {
     final users = from('3', null);
-    expect(users, isA<UserPools>());
+    expect(users, isA<NumberedUsersBox>());
     expect(users.loopUsers.map((u) => u.name), ['loop-1', 'loop-2', 'loop-3']);
   });
 
@@ -23,19 +23,34 @@ void main() {
     expect(users.loopUsers, [OneUser.root]);
   });
 
-  for (final (poolSize, oneUser, why) in [
-    ('0', null, 'POOL_SIZE is not a whole number of at least 1'),
-    ('-2', null, 'POOL_SIZE is not a whole number of at least 1'),
-    ('two', null, 'POOL_SIZE is not a whole number of at least 1'),
+  for (final (loopUsersAndSuitsEach, oneUser, why) in [
+    (
+      '0',
+      null,
+      'LOOP_USERS_AND_SUITS_EACH is not a whole number of at least 1',
+    ),
+    (
+      '-2',
+      null,
+      'LOOP_USERS_AND_SUITS_EACH is not a whole number of at least 1',
+    ),
+    (
+      'two',
+      null,
+      'LOOP_USERS_AND_SUITS_EACH is not a whole number of at least 1',
+    ),
     (null, 'nick', 'ONE_USER is not root'),
-    ('3', 'root', 'set one of POOL_SIZE and ONE_USER=root'),
-    (null, null, 'set one of POOL_SIZE and ONE_USER=root'),
+    ('3', 'root', 'set one of LOOP_USERS_AND_SUITS_EACH and ONE_USER=root'),
+    (null, null, 'set one of LOOP_USERS_AND_SUITS_EACH and ONE_USER=root'),
   ]) {
-    test('POOL_SIZE=$poolSize ONE_USER=$oneUser is refused: $why', () {
-      expect(
-        () => from(poolSize, oneUser),
-        throwsA(isA<FormatException>().having((e) => e.message, 'why', why)),
-      );
-    });
+    test(
+      'LOOP_USERS_AND_SUITS_EACH=$loopUsersAndSuitsEach ONE_USER=$oneUser is refused: $why',
+      () {
+        expect(
+          () => from(loopUsersAndSuitsEach, oneUser),
+          throwsA(isA<FormatException>().having((e) => e.message, 'why', why)),
+        );
+      },
+    );
   }
 }

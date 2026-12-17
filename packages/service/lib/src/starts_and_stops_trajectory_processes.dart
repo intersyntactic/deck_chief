@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:is_flight_rules/is_flight_rules.dart' show ProgramsNetwork;
-import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart';
+import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart';
 
 /// What the deck chief asks of the machine for a trajectory. Each call throws
 /// [StartOrStopFailed] when it did not do what it says.
@@ -54,8 +54,8 @@ final class SystemdUnits implements StartsAndStopsTrajectoryProcesses {
   };
 
   /// Stops [suit]'s programs, then empties its home and ends every process
-  /// running as it. Only a pooled suit is ever wiped.
-  Future<void> wipeSuit(PooledSuit suit) async {
+  /// running as it. Only a numbered suit is ever wiped.
+  Future<void> wipeSuit(NumberedSuit suit) async {
     await closeSuitPrograms(suit);
     await _run(['start', 'suit-wipe@$suit']);
   }

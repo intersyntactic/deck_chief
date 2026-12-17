@@ -27,6 +27,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
         ConversationKind,
+        ReceivedText,
         SourceMessageId,
         UserSaid;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
@@ -42,6 +43,7 @@ import 'package:is_flight_rules/is_flight_rules.dart'
     show
         AnyEffort,
         AnyModel,
+        AskWhetherToGoOnText,
         AtTrajectoryAddress,
         MayChooseCallSettings,
         Person,
@@ -50,13 +52,13 @@ import 'package:is_flight_rules/is_flight_rules.dart'
         TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, Subscribed;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
 import 'package:is_deck_chief_service/is_deck_chief_service.dart';
-import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
+import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
     show LoopUser, OneUser, Suit;
-import 'package:is_shapes/is_shapes.dart'
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show
         ActorId,
         DecidedBy,
@@ -121,6 +123,9 @@ void main() {
         signIn: ModelSignInName.parse(starting)!,
         model: ModelName.parse('m')!,
       ),
+      askWhetherToGoOn: AskWhetherToGoOnText.parse(
+        'Go on for ${AskWhetherToGoOnText.placeholder} more rounds?',
+      )!,
       people: PersonAccounts.of({
         nick: {ActorId.parse('teams:t/p')!},
       }),
@@ -163,9 +168,8 @@ void main() {
 
   // The relayed event numbered [n], alone in its delivery. [n] keeps each
   // decision's bytes, and so its ids, its own.
-  DeliveryItem event(int n) => DeliveryItem.first(
-    ObjectId.parse(n.toRadixString(16).padLeft(64, '0'))!,
-  );
+  DeliveryItem event(int n) =>
+      DeliveryItem.first(ObjectId.parse(n.toRadixString(16).padLeft(64, '0'))!);
 
   // [decision] as the docking station writes it.
   Entry decided(AdmissionDecision decision) {
@@ -178,12 +182,12 @@ void main() {
     addressInExternalSystem: AddressInExternalSystem.parse(threadOf(n))!,
     containingAddress: channel,
     addressedTo: null,
-    conversationEndpoint: null,
+    postEndpoint: null,
     key: EventKey.parse('message:$n')!,
     node: UserSaid(
       author: person,
       source: SourceMessageId.parse('19:x;messageid=$n|1')!,
-      text: 'hi',
+      text: ReceivedText.withBadCharactersReplaced('hi'),
     ),
     conversationKind: ConversationKind.groupChat,
     forTheAgent: WhetherForTheAgent.mentionsTheAgent,
@@ -222,7 +226,7 @@ void main() {
         addressInExternalSystem: channel,
         containingAddress: null,
         addressedTo: null,
-        conversationEndpoint: null,
+        postEndpoint: null,
         from: null,
         key: EventKey.parse('join:$n')!,
         joiners: [ActorId.parse('teams:t/q')!],
@@ -250,7 +254,7 @@ void main() {
         addressInExternalSystem: AddressInExternalSystem.parse(threadOf(n))!,
         containingAddress: channel,
         addressedTo: null,
-        conversationEndpoint: null,
+        postEndpoint: null,
         from: person,
         key: EventKey.parse('invoke:$n')!,
         message: SourceMessageId.parse('19:x;messageid=$n|1')!,
@@ -286,7 +290,7 @@ void main() {
     List<(Duration, void Function())> scheduled,
     Future<void> run,
   })
-  // Pools of [users] loop users and suits, or root alone when [users] is
+  // [users] loop users and as many suits, or root alone when [users] is
   // null.
   runner({required int? users, required String loopLimits}) {
     final logbook = StreamController<Subscribed>();
@@ -305,8 +309,8 @@ void main() {
         return e.id;
       },
       usersToHandOut: switch (users) {
-        final size? => UserPools(
-          size: size,
+        final size? => NumberedUsersBox(
+          loopUsersAndSuitsEach: size,
           wipeSuit: (suit) async => machine.calls.add('wipe $suit'),
         ),
         null => OneUserBox(),
@@ -408,8 +412,7 @@ void main() {
     await l.run;
   });
 
-  test('a settings choice, the airlock\'s to judge, goes to no loop and '
-      'stops nothing', () async {
+  test('a settings choice goes to no loop and stops nothing', () async {
     final l = runner(users: 1, loopLimits: 'team:4');
     final start = admitted(1);
     final choice = entry(
@@ -449,6 +452,30 @@ void main() {
     await l.run;
   });
 
+  test("a loop's entry holding characters JSON text may not is handed on as "
+      'written, and stops nothing', () async {
+    final l = runner(users: 1, loopLimits: 'team:4');
+    final start = admitted(1);
+    l.logbook
+      ..add(rulesVersion())
+      ..add(start)
+      ..add(CaughtUp(start.id));
+    await pumpEventQueue();
+    final trajectory = trajectoryOf(start);
+    final root = l.sent.single;
+
+    final raw = said(trajectory, root.id, '{"text":"\u{FDD0}"}');
+    final escaped = said(trajectory, raw.id, r'{"text":"\ud800"}');
+    l.logbook
+      ..add(raw)
+      ..add(escaped);
+    await pumpEventQueue();
+    expect([for (final (_, e) in l.delivered) e], [root, raw, escaped]);
+
+    await l.logbook.close();
+    await l.run;
+  });
+
   test("the logbook's records of who reads go to no loop and stop nothing, "
       'in the backlog and as the head it caught up to', () async {
     final l = runner(users: 1, loopLimits: 'team:4');
@@ -458,9 +485,9 @@ void main() {
       Uint8List.fromList(utf8.encode(jsonEncode({'reader': reader}))),
     );
     final start = admitted(1);
-    final ours = readRecord('read-accepted', 'trajectory-runner');
+    final ours = readRecord('read-accepted', 'deck-chief');
     l.logbook
-      ..add(readRecord('read-accepted', 'trajectory-runner'))
+      ..add(readRecord('read-accepted', 'deck-chief'))
       ..add(rulesVersion())
       ..add(readRecord('read-refused', 'someone'))
       ..add(start)
@@ -481,37 +508,34 @@ void main() {
     await l.run;
   });
 
-  test(
-    'after a restart, a loop whose trajectory closed while the deck chief '
-    'was down is stopped once caught up, before its user is handed out '
-    'again',
-    () async {
-      final l = runner(users: 1, loopLimits: 'team:4');
-      final p1 = admitted(1);
-      final p2 = admitted(2);
-      l.logbook
-        ..add(rulesVersion())
-        ..add(p1)
-        ..add(assigned(trajectoryOf(p1), missionOf(p1), 1))
-        ..add(closed(p1, 1))
-        ..add(p2)
-        ..add(const CaughtUp(null));
-      await pumpEventQueue();
-      expect(l.machine.calls.take(2), ['stop loop-1', 'close suit-1']);
-      expect(l.machine.calls.skip(2), [
-        'wipe suit-1',
-        'open suit-1 noNetworkOfTheirOwn',
-        'start loop-1',
-      ]);
-      expect(
-        UsersAssignedToTrajectory.parse(l.sent.single.body)!.trajectory,
-        trajectoryOf(p2),
-      );
+  test('after a restart, a loop whose trajectory closed while the deck chief '
+      'was down is stopped once caught up, before its user is handed out '
+      'again', () async {
+    final l = runner(users: 1, loopLimits: 'team:4');
+    final p1 = admitted(1);
+    final p2 = admitted(2);
+    l.logbook
+      ..add(rulesVersion())
+      ..add(p1)
+      ..add(assigned(trajectoryOf(p1), missionOf(p1), 1))
+      ..add(closed(p1, 1))
+      ..add(p2)
+      ..add(const CaughtUp(null));
+    await pumpEventQueue();
+    expect(l.machine.calls.take(2), ['stop loop-1', 'close suit-1']);
+    expect(l.machine.calls.skip(2), [
+      'wipe suit-1',
+      'open suit-1 noNetworkOfTheirOwn',
+      'start loop-1',
+    ]);
+    expect(
+      UsersAssignedToTrajectory.parse(l.sent.single.body)!.trajectory,
+      trajectoryOf(p2),
+    );
 
-      await l.logbook.close();
-      await l.run;
-    },
-  );
+    await l.logbook.close();
+    await l.run;
+  });
 
   test('a Team-login trajectory past the limit, or one finding no user '
       'free, waits with no users, recorded once, until a mission ends; '
@@ -890,9 +914,9 @@ void main() {
   });
 
   for (final (box, users, n) in [
-    ('a pooled box, root', 1, null),
-    ('a pooled box, a user past its size', 1, 2),
-    ('a one-user box, a pooled user', null, 1),
+    ('a numbered-users box, root', 1, null),
+    ('a numbered-users box, a user past its size', 1, 2),
+    ('a one-user box, a numbered user', null, 1),
   ]) {
     test('on $box: an assignment of users the box does not hand out stops '
         'it, naming the entry', () async {
@@ -915,7 +939,7 @@ void main() {
   }
 
   for (final (box, users, n) in [
-    ('a pooled box', 2, 1),
+    ('a numbered-users box', 2, 1),
     ('a one-user box', null, null),
   ]) {
     test('on $box, a second trajectory assigned users another holds stops '
@@ -941,7 +965,7 @@ void main() {
   }
 
   for (final (box, users, loop, suit) in [
-    ('a pooled box', 1, 'loop-1', 'suit-1'),
+    ('a numbered-users box', 1, 'loop-1', 'suit-1'),
     ('a one-user box', null, 'root', 'root'),
   ]) {
     test('on $box, a loop that did not stop is not handed to the next '

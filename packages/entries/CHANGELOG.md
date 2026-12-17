@@ -1,3 +1,17 @@
+## 0.3.0
+
+- `checked_json` ^0.7.6. An entry's body is written with its keys sorted
+  (RFC 8785), so `UsersAssignedToTrajectory.toBody()` now writes
+  `loopUser`, `mission`, `suit`, `trajectory` in that order. Reading takes
+  the keys in any order, as before.
+- `is_node_vocabulary` ^0.1.0 in place of `is_shapes`: `MissionId` and
+  `TrajectoryId` now come from it.
+- `is_logbook_vocabulary` ^0.11.0 in place of `is_logbook_format`: `Kind`
+  now comes from it.
+- `is_trajectory_os_user_vocabulary` ^0.3.0 in place of
+  `is_pool_user_vocabulary`: `LoopUser` and `Suit` now come from it. Their
+  names and what they parse are unchanged.
+
 ## 0.2.0
 
 - The first release as `is_deck_chief_entries`, which replaces
