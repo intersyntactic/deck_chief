@@ -1,3 +1,9 @@
+## 0.4.0
+
+- `is_trajectory_os_user_vocabulary` ^0.4.0: a loop user or suit is named
+  with its agency first (`hart-loop-3`, `enspyr-suit-1`), or is `root`. A
+  name without an agency, such as `loop-3`, is no longer read.
+
 ## 0.3.0
 
 - `checked_json` ^0.7.6. An entry's body is written with its keys sorted

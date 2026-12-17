@@ -12,21 +12,21 @@ void main() {
 
   group('UsersAssignedToTrajectory', () {
     final literal =
-        '{"loopUser":"loop-3","mission":"$m","suit":"suit-7","trajectory":"$t"}';
+        '{"loopUser":"hart-loop-3","mission":"$m","suit":"hart-suit-7","trajectory":"$t"}';
 
     test('a body the logbook stores round-trips byte for byte', () {
       final read = UsersAssignedToTrajectory.parse(bytes(literal))!;
       expect(read.trajectory.hex, t);
       expect(read.mission.hex, m);
-      expect(read.loopUser.name, 'loop-3');
-      expect(read.suit.name, 'suit-7');
+      expect(read.loopUser.name, 'hart-loop-3');
+      expect(read.suit.name, 'hart-suit-7');
       expect(read.toBody(), bytes(literal));
     });
 
     test('root is a loop user and a suit', () {
       final root = literal
-          .replaceFirst('loop-3', 'root')
-          .replaceFirst('suit-7', 'root');
+          .replaceFirst('hart-loop-3', 'root')
+          .replaceFirst('hart-suit-7', 'root');
       expect(
         UsersAssignedToTrajectory.parse(bytes(root))!.toBody(),
         bytes(root),
@@ -44,13 +44,16 @@ void main() {
       ('a fifth field', literal.replaceFirst('}', ',"x":1}')),
       (
         'a missing suit',
-        '{"loopUser":"loop-3","mission":"$m","trajectory":"$t"}',
+        '{"loopUser":"hart-loop-3","mission":"$m","trajectory":"$t"}',
       ),
-      ('a loop user with no such name', literal.replaceFirst('loop-3', 'nick')),
-      ('a suit with no such name', literal.replaceFirst('suit-7', '-rf')),
+      (
+        'a loop user with no such name',
+        literal.replaceFirst('hart-loop-3', 'nick'),
+      ),
+      ('a suit with no such name', literal.replaceFirst('hart-suit-7', '-rf')),
       ('an upper-case trajectory', literal.replaceFirst(t, t.toUpperCase())),
       ('a short mission', literal.replaceFirst(m, 'b2')),
-      ('a repeated key', literal.replaceFirst('}', ',"suit":"suit-7"}')),
+      ('a repeated key', literal.replaceFirst('}', ',"suit":"hart-suit-7"}')),
       ('a list', '[]'),
       ('bytes that are not UTF-8', null),
     ]) {

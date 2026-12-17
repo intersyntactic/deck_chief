@@ -21,8 +21,8 @@ import 'package:test/test.dart';
 void main() {
   final turn = Kind.parse('turn')!;
   final returned = Kind.parse('returned')!;
-  final loop1 = LoopUser.parse('loop-1')!;
-  final loop2 = LoopUser.parse('loop-2')!;
+  final loop1 = LoopUser.parse('hart-loop-1')!;
+  final loop2 = LoopUser.parse('hart-loop-2')!;
   final a = TrajectoryId.parse('a1' * 32)!;
   final b = TrajectoryId.parse('b2' * 32)!;
   Entry entry(Kind kind, ObjectId? previous, String body, {TrajectoryId? on}) {
@@ -44,8 +44,8 @@ void main() {
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('feeds');
-    await Directory('${dir.path}/loop-1').create();
-    await Directory('${dir.path}/loop-2').create();
+    await Directory('${dir.path}/hart-loop-1').create();
+    await Directory('${dir.path}/hart-loop-2').create();
     router = TrajectoryRouter();
     feeds = LoopFeeds(
       dir: dir.path,

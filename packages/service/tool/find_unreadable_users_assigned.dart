@@ -45,5 +45,5 @@ String _why(String body) {
     return e.message;
   }
   return 'not exactly the four string fields trajectory, mission, '
-      'loopUser (loop-<n>) and suit (suit-<n>)';
+      'loopUser (<agency>-loop-<n> or root) and suit (<agency>-suit-<n> or root)';
 }
