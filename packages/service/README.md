@@ -21,9 +21,11 @@ each trajectory the docking station admits, it:
 3. starts the trajectory's loop, `<agency>-agent-loop@<n>`.
 
 Every unit it starts or stops is named `<agency>-<role>@<n>`, or
-`<agency>-<role>@root` on a one-user box. The template names the user from
-the number, so no unit can run as another agency's user or as a user of
-another role.
+`<agency>-<role>@root` on a one-user box. Each template fixes its agency and
+role and takes only the number from the instance: `<agency>-agent-loop@<n>`
+runs as `<agency>-loop-<n>`, and a suit's units run as `<agency>-suit-<n>`.
+An `@root` instance runs as `root`. So no unit can run as another agency's
+user or as a user of another role.
 
 When the mission ends, or the trajectory closes, it stops the loop, closes
 the programs and frees both users. After a restart it reads the logbook
@@ -67,7 +69,9 @@ on its subscription, so taking the same assignment twice is a no-op.
 - `AGENCY`: the agency whose stack the box runs, at the front of every user
   and unit name: lower-case letters and digits, starting with a letter, at
   most 8 long, such as `hart` or `enspyr`.
-- `FEED_DIR`: where each loop user's feed socket is made.
+- `FEED_DIR`: where each loop user's feed socket is made. It must already
+  hold one directory per loop user, named for it (`<agency>-loop-<n>`, or
+  `root`), whose group is that user and setgid, so the socket gets its group.
 - `LOOP_LIMIT_PER_MODEL_SIGN_IN`: `sign-in:count` pairs, each sign-in once.
 - Exactly one of:
   - `LOOP_USERS_AND_SUITS_EACH=<n>`, from 1 to 999: the machine has
