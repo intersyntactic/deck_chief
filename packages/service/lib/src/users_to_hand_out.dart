@@ -22,7 +22,7 @@ sealed class UsersToHandOut {
   static UsersToHandOut fromSettings({
     required String? loopUsersAndSuitsEach,
     required String? oneUser,
-    required Future<void> Function(NumberedSuit suit) wipeSuit,
+    Future<void> Function(NumberedSuit suit)? wipeSuit,
   }) => switch ((loopUsersAndSuitsEach, oneUser)) {
     (final size?, null) => switch (int.tryParse(size)) {
       final n? when n >= 1 => NumberedUsersBox(
@@ -110,7 +110,7 @@ sealed class UsersToHandOut {
 final class NumberedUsersBox extends UsersToHandOut {
   NumberedUsersBox({
     required int loopUsersAndSuitsEach,
-    required this._wipeSuit,
+    Future<void> Function(NumberedSuit suit)? wipeSuit,
   }) : _all = [
          for (var n = 1; n <= loopUsersAndSuitsEach; n++)
            NumberedLoopUser.parse('loop-$n')!,
@@ -118,7 +118,8 @@ final class NumberedUsersBox extends UsersToHandOut {
        _freeSuits = SplayTreeSet.of([
          for (var n = 1; n <= loopUsersAndSuitsEach; n++)
            NumberedSuit.parse('suit-$n')!,
-       ], (a, b) => a.n.compareTo(b.n)) {
+       ], (a, b) => a.n.compareTo(b.n)),
+       _wipeSuit = wipeSuit ?? SystemdUnits().wipeSuit {
     _freeLoops.addAll(_all);
   }
 
