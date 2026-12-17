@@ -147,7 +147,11 @@ Future<void> runDeckChief({
     }
     final (users, _) = held;
     try {
-      await machine.openSuitPrograms(users.suit, start.makeup.programsNetwork);
+      await machine.openSuitPrograms(
+        users.suit,
+        trajectory,
+        start.makeup.programsNetwork,
+      );
     } on StartOrStopFailed catch (e) {
       say('${trajectory.hex}: its programs cannot run: ${e.why}');
       return false;
