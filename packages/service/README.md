@@ -17,7 +17,8 @@ each trajectory the docking station admits, it:
    runs its programs. No two trajectories share either, and a suit is wiped
    before it is handed out. The handout is recorded as a
    `users-assigned-to-trajectory` entry;
-2. opens the suit's programs;
+2. records the trajectory as the suit's wearer, then opens the suit's
+   programs;
 3. starts the trajectory's loop, `agent-loop@loop-<n>`.
 
 When the mission ends, or the trajectory closes, it stops the loop, closes
@@ -60,6 +61,12 @@ on its subscription, so taking the same assignment twice is a no-op.
 
 - `LOGBOOK_READ_SOCKET`, `LOGBOOK_WRITE_SOCKET`: the logbook's sockets.
 - `FEED_DIR`: where each loop user's feed socket is made.
+- `WEARING_DIR`: where each suit's wearing file is kept. Before it starts a
+  suit's programs, the deck chief writes `<WEARING_DIR>/<suit>`, one line,
+  `TRAJECTORY_WEARING_SUIT=<trajectory hex>`, by writing a new file and
+  renaming it into place. systemd hands that line to the suit's drivers. The
+  file is deleted once the suit's programs have stopped; a stop that fails
+  leaves it, and the suit isn't handed out until a retried stop works.
 - `LOOP_LIMIT_PER_MODEL_SIGN_IN`: `sign-in:count` pairs, each sign-in once.
 - Exactly one of:
   - `LOOP_USERS_AND_SUITS_EACH=<n>`: the machine has `loop-1` to `loop-<n>`

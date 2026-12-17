@@ -33,7 +33,7 @@ String _setting(String name) =>
 Future<void> main() async {
   final readSocket = _setting('LOGBOOK_READ_SOCKET');
   final writeSocket = _setting('LOGBOOK_WRITE_SOCKET');
-  final machine = SystemdUnits();
+  final machine = SystemdUnits(wearing: WearingFiles(_setting('WEARING_DIR')));
   final UsersToHandOut usersToHandOut;
   try {
     usersToHandOut = UsersToHandOut.fromSettings(
