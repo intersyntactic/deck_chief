@@ -194,7 +194,7 @@ final class NumberedUsersBox extends UsersToHandOut {
 }
 
 /// Root alone, as both loop user and suit, for one trajectory at a time.
-/// Root holds the box's sign-ins, so it is never wiped.
+/// Root holds the box's accounts, so it is never wiped.
 final class OneUserBox extends UsersToHandOut {
   @override
   List<LoopUser> get loopUsers => const [OneUser.root];
