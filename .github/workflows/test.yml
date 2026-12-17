@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dart-lang/setup-dart@v1
-      - run: dart pub get
+      - run: dart pub get --enforce-lockfile
       - run: dart analyze --fatal-infos
       - run: dart test
         working-directory: packages/entries
