@@ -1,7 +1,7 @@
 import 'dart:collection';
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart';
+import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show MissionId, TrajectoryId;
 import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
@@ -12,27 +12,32 @@ import 'starts_and_stops_trajectory_processes.dart';
 /// The users this box hands its trajectories, and which trajectory holds
 /// which. Rebuilt from the logbook on every start.
 ///
-/// [UserPools] for a box with pools of loop users and suits, where each
-/// suit is wiped before it is handed out; [OneUserBox] for a box whose one
-/// user, root, runs everything and is never wiped.
+/// [NumberedUsersBox] for a box with numbered loop users and suits, where
+/// each suit is wiped before it is handed out; [OneUserBox] for a box whose
+/// one user, root, runs everything and is never wiped.
 sealed class UsersToHandOut {
   /// The users a box hands out, from its settings: exactly one of
-  /// [poolSize], a whole number of at least 1, and [oneUser], `root`. Throws
+  /// [loopUsersAndSuitsEach], a whole number of at least 1, and [oneUser], `root`. Throws
   /// [FormatException] saying what is wrong.
   static UsersToHandOut fromSettings({
-    required String? poolSize,
+    required String? loopUsersAndSuitsEach,
     required String? oneUser,
-    Future<void> Function(PooledSuit suit)? wipeSuit,
-  }) => switch ((poolSize, oneUser)) {
+    Future<void> Function(NumberedSuit suit)? wipeSuit,
+  }) => switch ((loopUsersAndSuitsEach, oneUser)) {
     (final size?, null) => switch (int.tryParse(size)) {
-      final n? when n >= 1 => UserPools(size: n, wipeSuit: wipeSuit),
+      final n? when n >= 1 => NumberedUsersBox(
+        loopUsersAndSuitsEach: n,
+        wipeSuit: wipeSuit,
+      ),
       _ => throw const FormatException(
-        'POOL_SIZE is not a whole number of at least 1',
+        'LOOP_USERS_AND_SUITS_EACH is not a whole number of at least 1',
       ),
     },
     (null, final one?) when OneUser.parse(one) != null => OneUserBox(),
     (null, _?) => throw const FormatException('ONE_USER is not root'),
-    _ => throw const FormatException('set one of POOL_SIZE and ONE_USER=root'),
+    _ => throw const FormatException(
+      'set one of LOOP_USERS_AND_SUITS_EACH and ONE_USER=root',
+    ),
   };
 
   final _held = <TrajectoryId, (UsersAssignedToTrajectory, ObjectId)>{};
@@ -100,26 +105,30 @@ sealed class UsersToHandOut {
   void free(TrajectoryId trajectory);
 }
 
-/// Pools of `loop-<n>` and `suit-<n>`, the same size, each trajectory taking
-/// one of each. A suit is wiped before it is handed out.
-final class UserPools extends UsersToHandOut {
-  UserPools({
-    required int size,
-    Future<void> Function(PooledSuit suit)? wipeSuit,
+/// As many `loop-<n>` as `suit-<n>`, each trajectory taking one of each, not
+/// always of the same number. A suit is wiped before it is handed out.
+final class NumberedUsersBox extends UsersToHandOut {
+  NumberedUsersBox({
+    required int loopUsersAndSuitsEach,
+    Future<void> Function(NumberedSuit suit)? wipeSuit,
   }) : _all = [
-         for (var n = 1; n <= size; n++) PooledLoopUser.parse('loop-$n')!,
+         for (var n = 1; n <= loopUsersAndSuitsEach; n++)
+           NumberedLoopUser.parse('loop-$n')!,
        ],
        _freeSuits = SplayTreeSet.of([
-         for (var n = 1; n <= size; n++) PooledSuit.parse('suit-$n')!,
+         for (var n = 1; n <= loopUsersAndSuitsEach; n++)
+           NumberedSuit.parse('suit-$n')!,
        ], (a, b) => a.n.compareTo(b.n)),
        _wipeSuit = wipeSuit ?? SystemdUnits().wipeSuit {
     _freeLoops.addAll(_all);
   }
 
-  final List<PooledLoopUser> _all;
-  final _freeLoops = SplayTreeSet<PooledLoopUser>((a, b) => a.n.compareTo(b.n));
-  final SplayTreeSet<PooledSuit> _freeSuits;
-  final Future<void> Function(PooledSuit suit) _wipeSuit;
+  final List<NumberedLoopUser> _all;
+  final _freeLoops = SplayTreeSet<NumberedLoopUser>(
+    (a, b) => a.n.compareTo(b.n),
+  );
+  final SplayTreeSet<NumberedSuit> _freeSuits;
+  final Future<void> Function(NumberedSuit suit) _wipeSuit;
 
   @override
   List<LoopUser> get loopUsers => _all;
@@ -153,7 +162,7 @@ final class UserPools extends UsersToHandOut {
   bool take(UsersAssignedToTrajectory users, ObjectId root) {
     if (_holdsAlready(users)) return true;
     if ((users.loopUser, users.suit)
-        case (final PooledLoopUser loop, final PooledSuit suit)
+        case (final NumberedLoopUser loop, final NumberedSuit suit)
         when !_held.containsKey(users.trajectory) &&
             _freeLoops.contains(loop) &&
             _freeSuits.contains(suit)) {
@@ -169,8 +178,8 @@ final class UserPools extends UsersToHandOut {
   void free(TrajectoryId trajectory) {
     if (_held.remove(trajectory) case (final users, _)?) {
       if ((users.loopUser, users.suit) case (
-        final PooledLoopUser loop,
-        final PooledSuit suit,
+        final NumberedLoopUser loop,
+        final NumberedSuit suit,
       )) {
         _freeLoops.add(loop);
         _freeSuits.add(suit);

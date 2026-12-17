@@ -11,7 +11,7 @@ when the trajectory or its mission ends. It runs as an OS user of its own,
 It reads every entry in the logbook from the start, then each new one. For
 each trajectory the docking station admits, it:
 
-1. hands it two users from pools made ahead of time: a **loop user**
+1. hands it two users made ahead of time: a **loop user**
    (`loop-<n>`), which runs the trajectory's agent loop and owns no files,
    and a **suit** (`suit-<n>`), which owns the trajectory's working tree and
    runs its programs. No two trajectories share either, and a suit is wiped
@@ -62,8 +62,8 @@ on its subscription, so taking the same assignment twice is a no-op.
 - `FEED_DIR`: where each loop user's feed socket is made.
 - `LOOP_LIMIT_PER_MODEL_SIGN_IN`: `sign-in:count` pairs, each sign-in once.
 - Exactly one of:
-  - `POOL_SIZE=<n>`: the machine has `loop-1` to `loop-<n>` and `suit-1` to
-    `suit-<n>`;
+  - `LOOP_USERS_AND_SUITS_EACH=<n>`: the machine has `loop-1` to `loop-<n>`
+    and `suit-1` to `suit-<n>`;
   - `ONE_USER=root`: one person's own machine, where root is both the loop
     user and the suit, one trajectory runs at a time, and nothing is wiped.
 

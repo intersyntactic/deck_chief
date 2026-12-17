@@ -8,6 +8,9 @@
   `TrajectoryId` now come from it.
 - `is_logbook_vocabulary` ^0.11.0 in place of `is_logbook_format`: `Kind`
   now comes from it.
+- `is_trajectory_os_user_vocabulary` ^0.3.0 in place of
+  `is_pool_user_vocabulary`: `LoopUser` and `Suit` now come from it. Their
+  names and what they parse are unchanged.
 
 ## 0.2.0
 

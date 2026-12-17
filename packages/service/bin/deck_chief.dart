@@ -37,7 +37,7 @@ Future<void> main() async {
   final UsersToHandOut usersToHandOut;
   try {
     usersToHandOut = UsersToHandOut.fromSettings(
-      poolSize: _optional('POOL_SIZE'),
+      loopUsersAndSuitsEach: _optional('LOOP_USERS_AND_SUITS_EACH'),
       oneUser: _optional('ONE_USER'),
       wipeSuit: machine.wipeSuit,
     );

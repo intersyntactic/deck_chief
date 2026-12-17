@@ -56,7 +56,7 @@ import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
 import 'package:is_deck_chief_service/is_deck_chief_service.dart';
-import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
+import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
     show LoopUser, OneUser, Suit;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show
@@ -290,7 +290,7 @@ void main() {
     List<(Duration, void Function())> scheduled,
     Future<void> run,
   })
-  // Pools of [users] loop users and suits, or root alone when [users] is
+  // [users] loop users and as many suits, or root alone when [users] is
   // null.
   runner({required int? users, required String loopLimits}) {
     final logbook = StreamController<Subscribed>();
@@ -309,8 +309,8 @@ void main() {
         return e.id;
       },
       usersToHandOut: switch (users) {
-        final size? => UserPools(
-          size: size,
+        final size? => NumberedUsersBox(
+          loopUsersAndSuitsEach: size,
           wipeSuit: (suit) async => machine.calls.add('wipe $suit'),
         ),
         null => OneUserBox(),
@@ -914,9 +914,9 @@ void main() {
   });
 
   for (final (box, users, n) in [
-    ('a pooled box, root', 1, null),
-    ('a pooled box, a user past its size', 1, 2),
-    ('a one-user box, a pooled user', null, 1),
+    ('a numbered-users box, root', 1, null),
+    ('a numbered-users box, a user past its size', 1, 2),
+    ('a one-user box, a numbered user', null, 1),
   ]) {
     test('on $box: an assignment of users the box does not hand out stops '
         'it, naming the entry', () async {
@@ -939,7 +939,7 @@ void main() {
   }
 
   for (final (box, users, n) in [
-    ('a pooled box', 2, 1),
+    ('a numbered-users box', 2, 1),
     ('a one-user box', null, null),
   ]) {
     test('on $box, a second trajectory assigned users another holds stops '
@@ -965,7 +965,7 @@ void main() {
   }
 
   for (final (box, users, loop, suit) in [
-    ('a pooled box', 1, 'loop-1', 'suit-1'),
+    ('a numbered-users box', 1, 'loop-1', 'suit-1'),
     ('a one-user box', null, 'root', 'root'),
   ]) {
     test('on $box, a loop that did not stop is not handed to the next '
