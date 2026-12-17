@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_deck_chief_service/is_deck_chief_service.dart';
+import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
+    show Agency;
 
 /// Exit status for a missing or unreadable setting; systemd should not
 /// restart on it.
@@ -33,10 +35,18 @@ String _setting(String name) =>
 Future<void> main() async {
   final readSocket = _setting('LOGBOOK_READ_SOCKET');
   final writeSocket = _setting('LOGBOOK_WRITE_SOCKET');
-  final machine = SystemdUnits();
+  final agency =
+      Agency.parse(_setting('AGENCY')) ??
+      _stop(
+        badConfig,
+        'AGENCY is not lower-case letters and digits, starting with a '
+        'letter, at most ${Agency.maxLength} long',
+      );
+  final machine = SystemdUnits(agency: agency);
   final UsersToHandOut usersToHandOut;
   try {
     usersToHandOut = UsersToHandOut.fromSettings(
+      agency: agency,
       loopUsersAndSuitsEach: _optional('LOOP_USERS_AND_SUITS_EACH'),
       oneUser: _optional('ONE_USER'),
       wipeSuit: machine.wipeSuit,

@@ -57,7 +57,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
 import 'package:is_deck_chief_service/is_deck_chief_service.dart';
 import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
-    show LoopUser, OneUser, Suit;
+    show Agency, LoopUser, OneUser, Suit;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show
         ActorId,
@@ -92,15 +92,20 @@ void main() {
     );
   }
 
-  // loop-[n] and suit-[n], or root as both when [n] is null.
-  Entry assigned(TrajectoryId trajectory, MissionId mission, int? n) => entry(
+  // [agency]'s loop-[n] and suit-[n], or root as both when [n] is null.
+  Entry assigned(
+    TrajectoryId trajectory,
+    MissionId mission,
+    int? n, {
+    String agency = 'hart',
+  }) => entry(
     UsersAssignedToTrajectory.kind,
     null,
     UsersAssignedToTrajectory(
       trajectory: trajectory,
       mission: mission,
-      loopUser: n == null ? OneUser.root : LoopUser.parse('loop-$n')!,
-      suit: n == null ? OneUser.root : Suit.parse('suit-$n')!,
+      loopUser: n == null ? OneUser.root : LoopUser.parse('$agency-loop-$n')!,
+      suit: n == null ? OneUser.root : Suit.parse('$agency-suit-$n')!,
     ).toBody(),
     on: trajectory,
   );
@@ -310,6 +315,7 @@ void main() {
       },
       usersToHandOut: switch (users) {
         final size? => NumberedUsersBox(
+          agency: Agency.parse('hart')!,
           loopUsersAndSuitsEach: size,
           wipeSuit: (suit) async => machine.calls.add('wipe $suit'),
         ),
@@ -376,7 +382,7 @@ void main() {
     await pumpEventQueue();
     expect(l.delivered, hasLength(2), reason: 'nothing after the end');
     expect(l.router.history(a), isEmpty);
-    expect(l.machine.calls, ['stop loop-1', 'close suit-1']);
+    expect(l.machine.calls, ['stop hart-loop-1', 'close hart-suit-1']);
 
     await l.logbook.close();
     await l.run;
@@ -522,11 +528,11 @@ void main() {
       ..add(p2)
       ..add(const CaughtUp(null));
     await pumpEventQueue();
-    expect(l.machine.calls.take(2), ['stop loop-1', 'close suit-1']);
+    expect(l.machine.calls.take(2), ['stop hart-loop-1', 'close hart-suit-1']);
     expect(l.machine.calls.skip(2), [
-      'wipe suit-1',
-      'open suit-1 noNetworkOfTheirOwn',
-      'start loop-1',
+      'wipe hart-suit-1',
+      'open hart-suit-1 noNetworkOfTheirOwn',
+      'start hart-loop-1',
     ]);
     expect(
       UsersAssignedToTrajectory.parse(l.sent.single.body)!.trajectory,
@@ -586,9 +592,9 @@ void main() {
       l.sent[0].id,
     ], reason: 'the feed starts with the admission, then the root');
     expect(l.machine.calls.where((c) => c.startsWith('start')), [
-      'start loop-1',
-      'start loop-2',
-      'start loop-3',
+      'start hart-loop-1',
+      'start hart-loop-2',
+      'start hart-loop-3',
     ]);
 
     l.logbook.add(ended(missionOf(p1)));
@@ -599,11 +605,11 @@ void main() {
       trajectoryOf(p3),
     );
     expect(l.machine.calls.skip(15), [
-      'stop loop-1',
-      'close suit-1',
-      'wipe suit-1',
-      'open suit-1 noNetworkOfTheirOwn',
-      'start loop-1',
+      'stop hart-loop-1',
+      'close hart-suit-1',
+      'wipe hart-suit-1',
+      'open hart-suit-1 noNetworkOfTheirOwn',
+      'start hart-loop-1',
     ]);
 
     await l.logbook.close();
@@ -716,11 +722,11 @@ void main() {
     l.logbook.add(closed(p1, 1));
     await pumpEventQueue();
     expect(l.machine.calls.skip(10), [
-      'stop loop-1',
-      'close suit-1',
-      'wipe suit-1',
-      'open suit-1 noNetworkOfTheirOwn',
-      'start loop-1',
+      'stop hart-loop-1',
+      'close hart-suit-1',
+      'wipe hart-suit-1',
+      'open hart-suit-1 noNetworkOfTheirOwn',
+      'start hart-loop-1',
     ]);
     expect(
       UsersAssignedToTrajectory.parse(l.sent[3].body)!.trajectory,
@@ -751,11 +757,11 @@ void main() {
     l.logbook.add(closedByOperator(p1));
     await pumpEventQueue();
     expect(l.machine.calls.skip(5), [
-      'stop loop-1',
-      'close suit-1',
-      'wipe suit-1',
-      'open suit-1 noNetworkOfTheirOwn',
-      'start loop-1',
+      'stop hart-loop-1',
+      'close hart-suit-1',
+      'wipe hart-suit-1',
+      'open hart-suit-1 noNetworkOfTheirOwn',
+      'start hart-loop-1',
     ]);
     expect(
       UsersAssignedToTrajectory.parse(l.sent[2].body)!.trajectory,
@@ -839,12 +845,12 @@ void main() {
     await pumpEventQueue();
     expect(l.scheduled, hasLength(2), reason: 'started, so no more tries');
     expect(l.machine.calls, [
-      'stop loop-1',
-      'close suit-1',
-      'wipe suit-1',
+      'stop hart-loop-1',
+      'close hart-suit-1',
+      'wipe hart-suit-1',
       for (var i = 0; i < 3; i++) ...[
-        'open suit-1 noNetworkOfTheirOwn',
-        'start loop-1',
+        'open hart-suit-1 noNetworkOfTheirOwn',
+        'start hart-loop-1',
       ],
     ]);
     expect(kindsOf(l.sent), ['users-assigned-to-trajectory']);
@@ -913,16 +919,22 @@ void main() {
     await l.run;
   });
 
-  for (final (box, users, n) in [
-    ('a numbered-users box, root', 1, null),
-    ('a numbered-users box, a user past its size', 1, 2),
-    ('a one-user box, a numbered user', null, 1),
+  for (final (box, users, n, agency) in [
+    ('a numbered-users box, root', 1, null, 'hart'),
+    ('a numbered-users box, a user past its size', 1, 2, 'hart'),
+    ("hart's numbered-users box, enspyr's users", 1, 1, 'enspyr'),
+    ('a one-user box, a numbered user', null, 1, 'hart'),
   ]) {
     test('on $box: an assignment of users the box does not hand out stops '
         'it, naming the entry', () async {
       final l = runner(users: users, loopLimits: 'team:4');
       final p1 = admitted(1);
-      final foreign = assigned(trajectoryOf(p1), missionOf(p1), n);
+      final foreign = assigned(
+        trajectoryOf(p1),
+        missionOf(p1),
+        n,
+        agency: agency,
+      );
       final stopped = expectLater(
         l.run,
         throwsA(
@@ -965,7 +977,7 @@ void main() {
   }
 
   for (final (box, users, loop, suit) in [
-    ('a numbered-users box', 1, 'loop-1', 'suit-1'),
+    ('a numbered-users box', 1, 'hart-loop-1', 'hart-suit-1'),
     ('a one-user box', null, 'root', 'root'),
   ]) {
     test('on $box, a loop that did not stop is not handed to the next '

@@ -16,21 +16,24 @@ import 'starts_and_stops_trajectory_processes.dart';
 /// each suit is wiped before it is handed out; [OneUserBox] for a box whose
 /// one user, root, runs everything and is never wiped.
 sealed class UsersToHandOut {
-  /// The users a box hands out, from its settings: exactly one of
-  /// [loopUsersAndSuitsEach], a whole number of at least 1, and [oneUser], `root`. Throws
+  /// The users a box running [agency]'s stack hands out, from its settings:
+  /// exactly one of [loopUsersAndSuitsEach], a whole number from 1 to
+  /// [maxLoopUsersAndSuitsEach], and [oneUser], `root`. Throws
   /// [FormatException] saying what is wrong.
   static UsersToHandOut fromSettings({
+    required Agency agency,
     required String? loopUsersAndSuitsEach,
     required String? oneUser,
-    Future<void> Function(NumberedSuit suit)? wipeSuit,
+    required Future<void> Function(NumberedSuit suit) wipeSuit,
   }) => switch ((loopUsersAndSuitsEach, oneUser)) {
     (final size?, null) => switch (int.tryParse(size)) {
-      final n? when n >= 1 => NumberedUsersBox(
+      final n? when n >= 1 && n <= maxLoopUsersAndSuitsEach => NumberedUsersBox(
+        agency: agency,
         loopUsersAndSuitsEach: n,
         wipeSuit: wipeSuit,
       ),
       _ => throw const FormatException(
-        'LOOP_USERS_AND_SUITS_EACH is not a whole number of at least 1',
+        'LOOP_USERS_AND_SUITS_EACH is not a whole number from 1 to 999',
       ),
     },
     (null, final one?) when OneUser.parse(one) != null => OneUserBox(),
@@ -39,6 +42,10 @@ sealed class UsersToHandOut {
       'set one of LOOP_USERS_AND_SUITS_EACH and ONE_USER=root',
     ),
   };
+
+  /// The most loop users, and suits, a box can have: their numbers have at
+  /// most three digits.
+  static const maxLoopUsersAndSuitsEach = 999;
 
   final _held = <TrajectoryId, (UsersAssignedToTrajectory, ObjectId)>{};
   final _loopsRunning = <LoopUser>{};
@@ -109,24 +116,22 @@ sealed class UsersToHandOut {
 /// always of the same number. A suit is wiped before it is handed out.
 final class NumberedUsersBox extends UsersToHandOut {
   NumberedUsersBox({
+    required Agency agency,
     required int loopUsersAndSuitsEach,
-    Future<void> Function(NumberedSuit suit)? wipeSuit,
+    required this._wipeSuit,
   }) : _all = [
          for (var n = 1; n <= loopUsersAndSuitsEach; n++)
-           NumberedLoopUser.parse('loop-$n')!,
+           NumberedLoopUser.of(agency, n)!,
        ],
        _freeSuits = SplayTreeSet.of([
          for (var n = 1; n <= loopUsersAndSuitsEach; n++)
-           NumberedSuit.parse('suit-$n')!,
-       ], (a, b) => a.n.compareTo(b.n)),
-       _wipeSuit = wipeSuit ?? SystemdUnits().wipeSuit {
+           NumberedSuit.of(agency, n)!,
+       ], _suitsByNumber) {
     _freeLoops.addAll(_all);
   }
 
   final List<NumberedLoopUser> _all;
-  final _freeLoops = SplayTreeSet<NumberedLoopUser>(
-    (a, b) => a.n.compareTo(b.n),
-  );
+  final _freeLoops = SplayTreeSet<NumberedLoopUser>(_loopsByNumber);
   final SplayTreeSet<NumberedSuit> _freeSuits;
   final Future<void> Function(NumberedSuit suit) _wipeSuit;
 
@@ -230,3 +235,14 @@ final class OneUserBox extends UsersToHandOut {
   @override
   void free(TrajectoryId trajectory) => _held.remove(trajectory);
 }
+
+/// Numbered users lowest number first. Users of two agencies with one number
+/// are still two users, so the agency decides between them.
+int _order(Agency a, int an, Agency b, int bn) =>
+    an != bn ? an.compareTo(bn) : a.name.compareTo(b.name);
+
+int _loopsByNumber(NumberedLoopUser a, NumberedLoopUser b) =>
+    _order(a.agency, a.n, b.agency, b.n);
+
+int _suitsByNumber(NumberedSuit a, NumberedSuit b) =>
+    _order(a.agency, a.n, b.agency, b.n);

@@ -12,13 +12,20 @@ It reads every entry in the logbook from the start, then each new one. For
 each trajectory the docking station admits, it:
 
 1. hands it two users made ahead of time: a **loop user**
-   (`loop-<n>`), which runs the trajectory's agent loop and owns no files,
-   and a **suit** (`suit-<n>`), which owns the trajectory's working tree and
+   (`<agency>-loop-<n>`), which runs the trajectory's agent loop and owns no files,
+   and a **suit** (`<agency>-suit-<n>`), which owns the trajectory's working tree and
    runs its programs. No two trajectories share either, and a suit is wiped
    before it is handed out. The handout is recorded as a
    `users-assigned-to-trajectory` entry;
 2. opens the suit's programs;
-3. starts the trajectory's loop, `agent-loop@loop-<n>`.
+3. starts the trajectory's loop, `<agency>-agent-loop@<n>`.
+
+Every unit it starts or stops is named `<agency>-<role>@<n>`, or
+`<agency>-<role>@root` on a one-user box. Each template fixes its agency and
+role and takes only the number from the instance: `<agency>-agent-loop@<n>`
+runs as `<agency>-loop-<n>`, and a suit's units run as `<agency>-suit-<n>`.
+An `@root` instance runs as `root`. So no unit can run as another agency's
+user or as a user of another role.
 
 When the mission ends, or the trajectory closes, it stops the loop, closes
 the programs and frees both users. After a restart it reads the logbook
@@ -48,8 +55,8 @@ is brought up oldest first. A new rules version never stops a running loop.
 
 ## The `users-assigned-to-trajectory` entry
 
-    {"trajectory": <hex>, "mission": <hex>, "loopUser": "loop-<n>",
-     "suit": "suit-<n>"}
+    {"trajectory": <hex>, "mission": <hex>, "loopUser": "<agency>-loop-<n>",
+     "suit": "<agency>-suit-<n>"}
 
 Written only by `deck-chief`. It starts the trajectory's chain: the
 logbook takes the chain's later entries only from the loop user it names,
@@ -59,11 +66,17 @@ on its subscription, so taking the same assignment twice is a no-op.
 ## Settings
 
 - `LOGBOOK_READ_SOCKET`, `LOGBOOK_WRITE_SOCKET`: the logbook's sockets.
-- `FEED_DIR`: where each loop user's feed socket is made.
+- `AGENCY`: the agency whose stack the box runs, at the front of every user
+  and unit name: lower-case letters and digits, starting with a letter, at
+  most 8 long, such as `hart` or `enspyr`.
+- `FEED_DIR`: where each loop user's feed socket is made. It must already
+  hold one directory per loop user, named for it (`<agency>-loop-<n>`, or
+  `root`), whose group is that user and setgid, so the socket gets its group.
 - `LOOP_LIMIT_PER_MODEL_SIGN_IN`: `sign-in:count` pairs, each sign-in once.
 - Exactly one of:
-  - `LOOP_USERS_AND_SUITS_EACH=<n>`: the machine has `loop-1` to `loop-<n>`
-    and `suit-1` to `suit-<n>`;
+  - `LOOP_USERS_AND_SUITS_EACH=<n>`, from 1 to 999: the machine has
+    `<agency>-loop-1` to `<agency>-loop-<n>` and `<agency>-suit-1` to
+    `<agency>-suit-<n>`;
   - `ONE_USER=root`: one person's own machine, where root is both the loop
     user and the suit, one trajectory runs at a time, and nothing is wiped.
 
