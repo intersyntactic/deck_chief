@@ -382,24 +382,6 @@ void main() {
     await l.run;
   });
 
-  test("a suit's programs are opened for the trajectory wearing it", () async {
-    final l = runner(users: 2, loopLimits: 'team:4');
-    final [pA, pB] = [admitted(1), admitted(2)];
-    l.logbook
-      ..add(rulesVersion())
-      ..add(pA)
-      ..add(pB)
-      ..add(CaughtUp(pB.id));
-    await pumpEventQueue();
-    expect(l.machine.wearers, {
-      Suit.parse('suit-1')!: trajectoryOf(pA),
-      Suit.parse('suit-2')!: trajectoryOf(pB),
-    });
-
-    await l.logbook.close();
-    await l.run;
-  });
-
   test('an admission placed on a live trajectory goes to its loop; one on a '
       'trajectory not live, a join and a refusal go to none', () async {
     final l = runner(users: 1, loopLimits: 'team:4');
@@ -1183,17 +1165,8 @@ final class _Machine implements StartsAndStopsTrajectoryProcesses {
   var refusedStarts = 0;
 
   @override
-  Future<void> openSuitPrograms(
-    Suit suit,
-    TrajectoryId wearer,
-    ProgramsNetwork network,
-  ) async {
-    wearers[suit] = wearer;
-    calls.add('open $suit ${network.name}');
-  }
-
-  /// The trajectory each suit was last opened for.
-  final wearers = <Suit, TrajectoryId>{};
+  Future<void> openSuitPrograms(Suit suit, ProgramsNetwork network) async =>
+      calls.add('open $suit ${network.name}');
 
   @override
   Future<void> closeSuitPrograms(Suit suit) async => calls.add('close $suit');

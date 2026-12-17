@@ -9,4 +9,3 @@ export 'src/run.dart';
 export 'src/starts_and_stops_trajectory_processes.dart';
 export 'src/trajectory_router.dart';
 export 'src/users_to_hand_out.dart';
-export 'src/wearing_files.dart';
