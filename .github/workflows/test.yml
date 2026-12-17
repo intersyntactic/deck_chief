@@ -31,7 +31,7 @@ jobs:
       - run: dart test
         working-directory: packages/service
       - run: |
-          dart compile exe bin/trajectory_runner.dart -o "$RUNNER_TEMP/trajectory_runner"
+          dart compile exe bin/deck_chief.dart -o "$RUNNER_TEMP/deck_chief"
           dart compile exe tool/find_unreadable_users_assigned.dart -o "$RUNNER_TEMP/find_unreadable_users_assigned"
         working-directory: packages/service
       - run: dart pub publish --dry-run

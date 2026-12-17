@@ -15,12 +15,12 @@ const unreadableEntry = 65;
 const logbookUnavailable = 75;
 
 Never _stop(int code, String why) {
-  stderr.writeln('trajectory_runner: $why');
+  stderr.writeln('deck_chief: $why');
   exit(code);
 }
 
 /// Printed once every loop's feed is bound.
-const startupLine = 'trajectory_runner: feeds bound, following the logbook';
+const startupLine = 'deck_chief: feeds bound, following the logbook';
 
 String? _optional(String name) => switch (Platform.environment[name]) {
   final value? when value.isNotEmpty => value,
@@ -48,7 +48,7 @@ Future<void> main() async {
       LoopLimitPerModelSignIn.parse(_setting('LOOP_LIMIT_PER_MODEL_SIGN_IN')) ??
       (() {
         stderr.writeln(
-          'trajectory_runner: LOOP_LIMIT_PER_MODEL_SIGN_IN is not '
+          'deck_chief: LOOP_LIMIT_PER_MODEL_SIGN_IN is not '
           'sign-in:count pairs, each sign-in once',
         );
         exit(badConfig);
@@ -104,6 +104,6 @@ Future<void> main() async {
       ReadBroken() => 1,
     }, 'reading the logbook: $e');
   }
-  stderr.writeln('trajectory_runner: the logbook stream ended');
+  stderr.writeln('deck_chief: the logbook stream ended');
   exit(1);
 }

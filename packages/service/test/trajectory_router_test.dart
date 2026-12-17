@@ -5,9 +5,9 @@ import 'dart:typed_data';
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart' show Entry;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_deck_chief_service/is_deck_chief_service.dart';
-import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
     show UsersAssignedToTrajectory;
 import 'package:test/test.dart';
@@ -66,7 +66,7 @@ void main() {
     expect(router.history(a), [rootA]);
   });
 
-  test("the airlock's decision and outcome on a proposal go to the "
+  test("the flight director's decision and outcome on a proposal go to the "
       "trajectory they are stamped with, though they hang off its chain", () {
     final proposal = frame(turn, rootA.id, 'propose', on: a);
     final decided = frame(turn, null, 'decision on the proposal', on: a);

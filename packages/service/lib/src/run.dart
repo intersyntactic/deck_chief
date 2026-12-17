@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' show min;
 import 'dart:typed_data';
 
+import 'package:checked_json/checked_json.dart' show VouchedJsonValue;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_docking_station_entries/trajectory_followers.dart'
     show
@@ -20,13 +21,14 @@ import 'package:is_flight_rules/is_flight_rules.dart'
     show RulesTable, RulesVersion, TrajectoryAddress, TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, Subscribed;
-import 'package:is_logbook_format/is_logbook_format.dart'
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show SenderWritableKind;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show ModelSignInName;
 import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
     show LoopUser, Suit;
-import 'package:is_shapes/is_shapes.dart' show MissionId, TrajectoryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
+    show MissionId, TrajectoryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show ProposalCheck;
 import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
@@ -325,14 +327,17 @@ Future<void> runDeckChief({
         switch (readForTrajectoryFollowers(
           bytes,
           logbookId: id,
-          // The airlock checks each proposal when the model calls the tool;
-          // the makeup is only passed on to the loop here.
-          trajectoryMakeup: (json) =>
-              TrajectoryMakeup.fromJson(json, check: ProposalCheck.none),
+          // Only the docking station can write an admission, and it copies the
+          // makeup from the operator's file, so no sender wrote any of it. The
+          // flight director checks each proposal when the model calls the tool.
+          trajectoryMakeup: (json) => TrajectoryMakeup.fromJson(
+            VouchedJsonValue.notWrittenBySender(json),
+            check: ProposalCheck.none,
+          ),
           rulesTable: RulesTable.fromJson,
         )) {
-          // A settings choice is the airlock's to judge; it is routed as any
-          // entry that is no decision.
+          // A settings choice is the flight director's to judge; it is routed
+          // as any entry that is no decision.
           case NotADecision() || CallSettingsChosenRead():
             if (router.route(item) case final trajectory? when caughtUp) {
               deliver(trajectory, item);

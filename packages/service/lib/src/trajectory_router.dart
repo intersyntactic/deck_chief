@@ -1,12 +1,12 @@
 import 'package:is_logbook_client/is_logbook_client.dart' show Entry;
-import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 
 /// Sorts the logbook's entries by trajectory, so each loop is handed its own
 /// and no other's: each admission that started it or was placed on it, its
-/// root, and the entries the logbook stamps with it, the airlock's decisions
-/// and outcomes on its proposals among them. A relayed event, the bytes a
-/// stranger sent, is handed to no loop: its admission carries what was made
-/// of it.
+/// root, and the entries the logbook stamps with it, the flight director's
+/// decisions and outcomes on its proposals among them. A relayed event, the
+/// bytes a stranger sent, is handed to no loop: its admission carries what was
+/// made of it.
 final class TrajectoryRouter {
   final _history = <TrajectoryId, List<Entry>>{};
 

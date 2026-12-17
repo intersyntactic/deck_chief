@@ -2,7 +2,8 @@ import 'dart:collection';
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart';
-import 'package:is_shapes/is_shapes.dart' show MissionId, TrajectoryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
+    show MissionId, TrajectoryId;
 import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
     show UsersAssignedToTrajectory;
 
