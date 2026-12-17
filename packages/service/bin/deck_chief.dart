@@ -55,11 +55,13 @@ Future<void> main() async {
     _stop(badConfig, e.message);
   }
   final loopLimits =
-      LoopLimitPerModelSignIn.parse(_setting('LOOP_LIMIT_PER_MODEL_SIGN_IN')) ??
+      LoopLimitPerModelAccount.parse(
+        _setting('LOOP_LIMIT_PER_MODEL_ACCOUNT'),
+      ) ??
       (() {
         stderr.writeln(
-          'deck_chief: LOOP_LIMIT_PER_MODEL_SIGN_IN is not '
-          'sign-in:count pairs, each sign-in once',
+          'deck_chief: LOOP_LIMIT_PER_MODEL_ACCOUNT is not '
+          'account:count pairs, each account once',
         );
         exit(badConfig);
       })();

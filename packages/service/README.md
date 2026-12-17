@@ -44,10 +44,10 @@ every kind (`reads: deck-chief *` in the logbook's senders).
 ## Waiting to start
 
 A trajectory waits, with no users, when no loop user or suit is free, or
-when a model sign-in it could use is at its limit. A trajectory counts
-against every sign-in the newest rules version lets it switch to, not only
-the one it uses now, so no switch can take a sign-in past its limit. A
-sign-in with no limit set can't be used at all. A waiting trajectory is
+when a model account it could use is at its limit. A trajectory counts
+against every account the newest rules version lets it switch to, not only
+the one it uses now, so no switch can take an account past its limit. A
+account with no limit set can't be used at all. A waiting trajectory is
 recorded once, as `waiting-to-start` (`{"trajectory": <hex>}`). Its
 `users-assigned-to-trajectory` entry ends the wait. A mission's end, a
 trajectory's close or a new rules version can make room, and whoever waits
@@ -72,7 +72,7 @@ on its subscription, so taking the same assignment twice is a no-op.
 - `FEED_DIR`: where each loop user's feed socket is made. It must already
   hold one directory per loop user, named for it (`<agency>-loop-<n>`, or
   `root`), whose group is that user and setgid, so the socket gets its group.
-- `LOOP_LIMIT_PER_MODEL_SIGN_IN`: `sign-in:count` pairs, each sign-in once.
+- `LOOP_LIMIT_PER_MODEL_ACCOUNT`: `account:count` pairs, each account once.
 - Exactly one of:
   - `LOOP_USERS_AND_SUITS_EACH=<n>`, from 1 to 999: the machine has
     `<agency>-loop-1` to `<agency>-loop-<n>` and `<agency>-suit-1` to

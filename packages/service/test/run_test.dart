@@ -54,7 +54,8 @@ import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, Subscribed;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show Effort, ModelAndSignIn, ModelName, ModelSignInName;
+    show Effort, ModelAndAccount, ModelName;
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_deck_chief_service/is_deck_chief_service.dart';
 import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
     show Agency, LoopUser, OneUser, Suit;
@@ -124,8 +125,8 @@ void main() {
   }) {
     final nick = PersonName.parse('nick')!;
     final table = RulesTable.of(
-      startingModel: ModelAndSignIn(
-        signIn: ModelSignInName.parse(starting)!,
+      startingModel: ModelAndAccount(
+        account: Account.parse(starting)!,
         model: ModelName.parse('m')!,
       ),
       askWhetherToGoOn: AskWhetherToGoOnText.parse(
@@ -135,15 +136,15 @@ void main() {
         nick: {ActorId.parse('teams:t/p')!},
       }),
       rules: [
-        for (final MapEntry(key: n, value: signIns) in choices.entries)
-          for (final signIn in signIns)
+        for (final MapEntry(key: n, value: accounts) in choices.entries)
+          for (final account in accounts)
             MayChooseCallSettings(
-              name: RuleName.parse('choose-$signIn-$n')!,
+              name: RuleName.parse('choose-$account-$n')!,
               who: Person(nick),
               where: AtTrajectoryAddress(
                 AddressInExternalSystem.parse(threadOf(n))!,
               ),
-              signIn: ModelSignInName.parse(signIn)!,
+              account: Account.parse(account)!,
               models: const AnyModel(),
               effort: const AnyEffort(),
             ),
@@ -323,7 +324,7 @@ void main() {
       },
       router: router,
       deliver: (trajectory, entry) => delivered.add((trajectory, entry)),
-      loopLimits: LoopLimitPerModelSignIn.parse(loopLimits)!,
+      loopLimits: LoopLimitPerModelAccount.parse(loopLimits)!,
       machine: machine,
       say: said.add,
       schedule: (after, then) => scheduled.add((after, then)),
@@ -430,8 +431,8 @@ void main() {
             CallSettingsChosen(
               event: event(0xc5),
               chooser: ActorId.parse('teams:t/p')!,
-              settings: ModelAndSignIn(
-                signIn: ModelSignInName.parse('team')!,
+              settings: ModelAndAccount(
+                account: Account.parse('team')!,
                 model: ModelName.parse('m')!,
               ),
               effort: Effort.medium,
@@ -642,8 +643,8 @@ void main() {
     await l.run;
   });
 
-  test('each sign-in has its own limit; a trajectory holds a place under '
-      'every sign-in its rules allow, and waits on one with no limit '
+  test('each account has its own limit; a trajectory holds a place under '
+      'every account its rules allow, and waits on one with no limit '
       'set', () async {
     final l = runner(users: 5, loopLimits: 'claude:1,chatgpt:1,start:9');
     final [p1, p2, p3, p4, p5] = [
@@ -794,7 +795,7 @@ void main() {
     await l.run;
   });
 
-  test('a trajectory allowed two sign-ins uses up both limits', () async {
+  test('a trajectory allowed two accounts uses up both limits', () async {
     final l = runner(users: 3, loopLimits: 'claude:1,chatgpt:1,start:9');
     final [p1, p2] = [admitted(1), admitted(2)];
     l.logbook
@@ -1092,7 +1093,7 @@ void main() {
   });
 
   test(
-    'a new rules version recounts: one waiting on a sign-in it can no '
+    'a new rules version recounts: one waiting on an account it can no '
     'longer go as starts, and a running loop now over a limit runs on',
     () async {
       final l = runner(users: 3, loopLimits: 'team:9,claude:1');

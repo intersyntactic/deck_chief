@@ -4,7 +4,7 @@
 library;
 
 export 'src/loop_feeds.dart';
-export 'src/loop_limit_per_model_sign_in.dart';
+export 'src/loop_limit_per_model_account.dart';
 export 'src/run.dart';
 export 'src/starts_and_stops_trajectory_processes.dart';
 export 'src/trajectory_router.dart';

@@ -23,8 +23,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, Subscribed;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show SenderWritableKind;
-import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show ModelSignInName;
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
     show LoopUser, Suit;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
@@ -34,18 +33,18 @@ import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart
 import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
     show UsersAssignedToTrajectory, WaitingToStart;
 
-import 'loop_limit_per_model_sign_in.dart';
+import 'loop_limit_per_model_account.dart';
 import 'starts_and_stops_trajectory_processes.dart';
 import 'trajectory_router.dart';
 import 'users_to_hand_out.dart';
 
-/// A live trajectory as its start admitted it, with the sign-ins the newest
+/// A live trajectory as its start admitted it, with the accounts the newest
 /// rules version could let its calls go as.
 typedef _Started = ({
   MissionId mission,
   TrajectoryMakeup makeup,
   TrajectoryAddress at,
-  Set<ModelSignInName> signIns,
+  Set<Account> accounts,
 });
 
 /// Runs until [subscribe]'s stream ends. Reads every entry from the
@@ -56,9 +55,9 @@ typedef _Started = ({
 ///
 /// A trajectory waits, recorded once as `waiting-to-start`, when no users are
 /// free, or when the newest rules version could let its calls go as a
-/// sign-in that [loopLimits] sets no limit for, or one whose limit is reached
+/// account that [loopLimits] sets no limit for, or one whose limit is reached
 /// by trajectories that have users and could go as it. Could, not do: a
-/// trajectory may switch to any sign-in the rules allow it. A new rules
+/// trajectory may switch to any account the rules allow it. A new rules
 /// version recounts every live trajectory and brings up whoever waits; it
 /// never stops a loop. A mission's end stops its loops, and a trajectory's
 /// close stops its own; either frees the users and brings up whoever waits,
@@ -81,7 +80,7 @@ Future<void> runDeckChief({
   required UsersToHandOut usersToHandOut,
   required TrajectoryRouter router,
   required void Function(TrajectoryId trajectory, Entry entry) deliver,
-  required LoopLimitPerModelSignIn loopLimits,
+  required LoopLimitPerModelAccount loopLimits,
   required StartsAndStopsTrajectoryProcesses machine,
   required void Function(String line) say,
   void Function(Duration after, void Function() then) schedule = _later,
@@ -92,8 +91,8 @@ Future<void> runDeckChief({
   // The logbook's items and the tries again, taken one at a time.
   late final StreamController<Future<void> Function()> lane;
 
-  int holdingUsers(ModelSignInName signIn) => started.entries
-      .where((s) => s.value.signIns.contains(signIn))
+  int holdingUsers(Account account) => started.entries
+      .where((s) => s.value.accounts.contains(account))
       .where((s) => usersToHandOut.of(s.key) != null)
       .length;
 
@@ -107,13 +106,13 @@ Future<void> runDeckChief({
   Future<bool> bringUp(TrajectoryId trajectory, _Started start) async {
     var held = usersToHandOut.of(trajectory);
     if (held == null) {
-      for (final signIn in start.signIns) {
-        switch (loopLimits.of(signIn)) {
+      for (final account in start.accounts) {
+        switch (loopLimits.of(account)) {
           case null:
-            await wait(trajectory, 'no loop limit is set for $signIn');
+            await wait(trajectory, 'no loop limit is set for $account');
             return true;
-          case final limit when holdingUsers(signIn) >= limit:
-            await wait(trajectory, '$signIn is at its limit of $limit');
+          case final limit when holdingUsers(account) >= limit:
+            await wait(trajectory, '$account is at its limit of $limit');
             return true;
         }
       }
@@ -350,7 +349,7 @@ Future<void> runDeckChief({
                 mission: start.mission,
                 makeup: start.makeup,
                 at: start.at,
-                signIns: newest.signInsCallsCouldGoAs(start.at),
+                accounts: newest.accountsCallsCouldGoAs(start.at),
               );
             }
             if (caughtUp) await bringUpWaiting();
@@ -374,7 +373,7 @@ Future<void> runDeckChief({
               mission: mission,
               makeup: trajectoryMakeup,
               at: at,
-              signIns: newest.signInsCallsCouldGoAs(at),
+              accounts: newest.accountsCallsCouldGoAs(at),
             );
             started[trajectory] = start;
             router.started(trajectory, item);
