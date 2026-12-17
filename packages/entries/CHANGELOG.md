@@ -1,6 +1,6 @@
 ## 0.3.0
 
-- `checked_json` ^0.7.5. An entry's body is written with its keys sorted
+- `checked_json` ^0.7.6. An entry's body is written with its keys sorted
   (RFC 8785), so `UsersAssignedToTrajectory.toBody()` now writes
   `loopUser`, `mission`, `suit`, `trajectory` in that order. Reading takes
   the keys in any order, as before.
