@@ -61,7 +61,8 @@ on its subscription, so taking the same assignment twice is a no-op.
 
 - `LOGBOOK_READ_SOCKET`, `LOGBOOK_WRITE_SOCKET`: the logbook's sockets.
 - `FEED_DIR`: where each loop user's feed socket is made.
-- `WEARING_DIR`: where each suit's wearing file is kept. Before it starts a
+- `WEARING_DIR`: where each suit's wearing file is kept: a folder of mode
+  0700 the deck chief can write in, or it exits 78. Before it starts a
   suit's programs, the deck chief writes `<WEARING_DIR>/<suit>`, one line,
   `TRAJECTORY_WEARING_SUIT=<trajectory hex>`, by writing a new file and
   renaming it into place. systemd hands that line to the suit's drivers. The

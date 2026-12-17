@@ -33,7 +33,15 @@ String _setting(String name) =>
 Future<void> main() async {
   final readSocket = _setting('LOGBOOK_READ_SOCKET');
   final writeSocket = _setting('LOGBOOK_WRITE_SOCKET');
-  final machine = SystemdUnits(wearing: WearingFiles(_setting('WEARING_DIR')));
+  final wearingDir = _setting('WEARING_DIR');
+  final machine = SystemdUnits(
+    wearing:
+        await WearingFiles.inPrivateFolder(wearingDir) ??
+        _stop(
+          badConfig,
+          'WEARING_DIR is not a folder of mode 0700 this user can write in',
+        ),
+  );
   final UsersToHandOut usersToHandOut;
   try {
     usersToHandOut = UsersToHandOut.fromSettings(

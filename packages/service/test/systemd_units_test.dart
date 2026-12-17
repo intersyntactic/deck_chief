@@ -18,8 +18,9 @@ void main() {
   late List<(List<String>, String?)> calls;
   var refuse = false;
 
+  late WearingFiles wearing;
   SystemdUnits units() => SystemdUnits(
-    wearing: WearingFiles(dir.path),
+    wearing: wearing,
     systemctl: (arguments) async {
       calls.add((
         arguments,
@@ -29,13 +30,31 @@ void main() {
     },
   );
 
-  setUp(() {
+  setUp(() async {
     dir = Directory.systemTemp.createTempSync('wearing');
+    wearing = (await WearingFiles.inPrivateFolder(dir.path))!;
     file = File('${dir.path}/suit-3');
     calls = [];
     refuse = false;
   });
   tearDown(() => dir.deleteSync(recursive: true));
+
+  for (final (mode, why) in [
+    ('755', 'others can read it'),
+    ('770', 'its group can write in it'),
+    ('1777', 'anyone can write in it'),
+  ]) {
+    test('a folder of mode $mode is refused: $why', () async {
+      Process.runSync('chmod', [mode, dir.path]);
+      expect(await WearingFiles.inPrivateFolder(dir.path), isNull);
+    });
+  }
+
+  test('a folder that is missing, or a file, is refused', () async {
+    expect(await WearingFiles.inPrivateFolder('${dir.path}/none'), isNull);
+    final file = File('${dir.path}/f')..createSync();
+    expect(await WearingFiles.inPrivateFolder(file.path), isNull);
+  });
 
   test('the wearer is written before the suit starts, as one line', () async {
     await units().openSuitPrograms(

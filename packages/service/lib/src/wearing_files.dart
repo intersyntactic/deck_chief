@@ -6,10 +6,26 @@ import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabular
 
 /// One file per suit, `<dir>/<suit>`, naming the trajectory wearing it, for
 /// systemd to hand that suit's drivers as `TRAJECTORY_WEARING_SUIT` when they
-/// start. Only the deck chief's user can read the folder; systemd reads the
-/// file as root.
+/// start. systemd reads the file as root.
 final class WearingFiles {
-  WearingFiles(this._dir);
+  WearingFiles._(this._dir);
+
+  /// The files in [dir], a folder of mode 0700 that this process can write
+  /// in, and so its own: no suit's programs can plant or replace a file there.
+  /// Null when [dir] is not such a folder.
+  static Future<WearingFiles?> inPrivateFolder(String dir) async {
+    final stat = await FileStat.stat(dir);
+    if (stat.type != FileSystemEntityType.directory) return null;
+    if (stat.mode & 0x1ff != 0x1c0) return null;
+    final probe = File('$dir/.writable');
+    try {
+      await probe.writeAsString('');
+      await probe.delete();
+    } on FileSystemException {
+      return null;
+    }
+    return WearingFiles._(dir);
+  }
 
   final String _dir;
 
