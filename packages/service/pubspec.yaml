@@ -29,6 +29,7 @@ dependencies:
 
 dev_dependencies:
   is_conversation_vocabulary: ^0.17.0
+  is_logbook_service: ^0.18.0
   is_relayed_event_vocabulary: ^0.13.0
   lints: ^6.1.0
   test: ^1.33.0
