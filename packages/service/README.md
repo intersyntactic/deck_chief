@@ -8,7 +8,8 @@ when the trajectory or its mission ends. It runs as an OS user of its own,
 
 ## What it does
 
-It reads every entry in the logbook from the start, then each new one. For
+It reads every entry of the kinds it acts on or feeds a loop
+(`kindsTheDeckChiefReads`) from the logbook's start, then each new one. For
 each trajectory the docking station admits, it:
 
 1. hands it two users made ahead of time: a **loop user**
@@ -38,8 +39,13 @@ A loop never reads the logbook itself. The deck chief serves each loop
 user a socket, `<FEED_DIR>/<loop user>/feed.sock`, that answers the
 logbook's `subscribe` with the entries of the trajectory that user holds and
 no other's: its history first, then each new entry. That routing is what
-keeps a loop from reading another conversation, so the deck chief reads
-every kind (`reads: deck-chief *` in the logbook's senders).
+keeps a loop from reading another conversation.
+
+The feed holds only the kinds the deck chief subscribes to, and a loop asking
+for another is refused `kind not fed: <kind>`. The flight director's decisions
+are not among them, since an allow for an approval card holds the card's
+secrets; nor are the pieces of a model's streamed text. The logbook's senders
+need only grant `deck-chief` the kinds `bin/subscribed_kinds.dart` prints.
 
 ## Waiting to start
 

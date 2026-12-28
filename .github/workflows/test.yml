@@ -32,6 +32,7 @@ jobs:
         working-directory: packages/service
       - run: |
           dart compile exe bin/deck_chief.dart -o "$RUNNER_TEMP/deck_chief"
+          dart compile exe bin/subscribed_kinds.dart -o "$RUNNER_TEMP/subscribed_kinds"
           dart compile exe tool/find_unreadable_users_assigned.dart -o "$RUNNER_TEMP/find_unreadable_users_assigned"
         working-directory: packages/service
       - run: dart pub publish --dry-run

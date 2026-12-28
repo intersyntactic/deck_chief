@@ -81,7 +81,7 @@ Future<void> main() async {
 
   try {
     await runDeckChief(
-      subscribe: reader.subscribe,
+      subscribe: (kinds) => reader.subscribe(kinds: kinds),
       send: (kind, previous, body) async =>
           switch (await writer.write(kind, body, previous: previous)) {
             Written(:final entry) || AlreadyRecorded(:final entry) => entry,

@@ -16,13 +16,14 @@ import 'package:is_docking_station_entries/trajectory_followers.dart'
         TrajectoryClosedRead,
         TrajectoryStarts,
         UnreadableForTrajectoryFollowers,
+        VerdictGoesOnTrajectory,
         readForTrajectoryFollowers;
 import 'package:is_flight_rules/is_flight_rules.dart'
     show RulesTable, RulesVersion, TrajectoryAddress, TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, Subscribed;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
-    show SenderWritableKind;
+    show Kind, SenderWritableKind;
 import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
     show LoopUser, Suit;
@@ -33,6 +34,7 @@ import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart
 import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
     show UsersAssignedToTrajectory, WaitingToStart;
 
+import 'kinds_the_deck_chief_reads.dart';
 import 'loop_limit_per_model_account.dart';
 import 'starts_and_stops_trajectory_processes.dart';
 import 'trajectory_router.dart';
@@ -47,8 +49,8 @@ typedef _Started = ({
   Set<Account> accounts,
 });
 
-/// Runs until [subscribe]'s stream ends. Reads every entry from the
-/// logbook's start; once caught up, brings up each live trajectory in the
+/// Runs until [subscribe]'s stream ends. Reads every entry of
+/// [kindsTheDeckChiefReads] from the logbook's start; once caught up, brings up each live trajectory in the
 /// logbook's order, then each new one. Bringing one up hands it a loop user
 /// and a suit from [usersToHandOut], records that with [send], opens the
 /// suit's programs and starts its loop, skipping whatever is already done.
@@ -70,7 +72,7 @@ typedef _Started = ({
 /// Entries on a live trajectory's chain are kept in [router]; once caught
 /// up, each is also handed to [deliver].
 Future<void> runDeckChief({
-  required Stream<Subscribed> Function() subscribe,
+  required Stream<Subscribed> Function(Set<Kind> kinds) subscribe,
   required Future<ObjectId> Function(
     SenderWritableKind kind,
     ObjectId? previous,
@@ -359,6 +361,7 @@ Future<void> runDeckChief({
             :final trajectoryMakeup,
             :final address,
             :final containingAddress,
+            :final postEndpoint,
           ):
             // The docking station writes a rules version before it admits
             // anything, so a start before one is not one it wrote.
@@ -368,7 +371,11 @@ Future<void> runDeckChief({
                   id,
                   'starts a trajectory before any rules version',
                 ));
-            final at = (address: address, containingAddress: containingAddress);
+            final at = (
+              address: address,
+              containingAddress: containingAddress,
+              postEndpoint: postEndpoint,
+            );
             final start = (
               mission: mission,
               makeup: trajectoryMakeup,
@@ -380,7 +387,8 @@ Future<void> runDeckChief({
             if (caughtUp && !await bringUp(trajectory, start)) {
               retry(trajectory);
             }
-          case EventGoesOnTrajectory(:final trajectory):
+          case EventGoesOnTrajectory(:final trajectory) ||
+              VerdictGoesOnTrajectory(:final trajectory):
             if (router.placed(trajectory, item) && caughtUp) {
               deliver(trajectory, item);
             }
@@ -393,7 +401,7 @@ Future<void> runDeckChief({
           case EventNotAdmittedRead():
             break;
           case UnreadableForTrajectoryFollowers(:final why):
-            throw EntryUnreadable(id, why);
+            throw EntryUnreadable(id, why.message);
         }
       case CaughtUp():
         caughtUp = true;
@@ -411,7 +419,7 @@ Future<void> runDeckChief({
 
   late final StreamSubscription<Subscribed> logbook;
   lane = StreamController(
-    onListen: () => logbook = subscribe().listen(
+    onListen: () => logbook = subscribe(kindsTheDeckChiefReads).listen(
       (item) => lane.add(() => take(item)),
       onError: lane.addError,
       onDone: lane.close,

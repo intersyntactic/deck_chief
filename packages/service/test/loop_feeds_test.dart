@@ -6,6 +6,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
+    show ActionProposedByAgentLoop, HistorySummaryAsked;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart'
     show DockingStationEntryKind;
 import 'package:is_logbook_client/is_logbook_client.dart';
@@ -19,8 +21,8 @@ import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
 import 'package:test/test.dart';
 
 void main() {
-  final turn = Kind.parse('turn')!;
-  final returned = Kind.parse('returned')!;
+  final turn = ActionProposedByAgentLoop.kind;
+  final returned = Kind.outcomeOfProposedAction;
   final loop1 = LoopUser.parse('hart-loop-1')!;
   final loop2 = LoopUser.parse('hart-loop-2')!;
   final a = TrajectoryId.parse('a1' * 32)!;
@@ -104,7 +106,7 @@ void main() {
   });
 
   test('a loop gets its admissions, replayed and live, and never a relayed '
-      'event, even subscribed to its kind', () async {
+      'event', () async {
     final admittedKind = DockingStationEntryKind.eventAdmittedToMission;
     final eventKind = Kind.parse('teams-event')!;
     final raw = entry(eventKind, null, 'first message');
@@ -118,7 +120,7 @@ void main() {
     router.route(firstTurn);
 
     final feed = LogbookReader(feeds.pathOf(loop1))
-        .subscribe(kinds: {turn, admittedKind, eventKind});
+        .subscribe(kinds: {turn, admittedKind});
     final got = StreamIterator(feed);
     final seen = <ObjectId>[];
     while (await got.moveNext() && got.current is Entry) {
@@ -136,6 +138,37 @@ void main() {
     expect(e.id, placedLive.id);
     expect(e.recorded, placedLive.recorded);
     await got.cancel();
+  });
+
+  test('every kind the agent loop asks for is fed', () async {
+    final feed = LogbookReader(feeds.pathOf(loop1)).subscribe(
+      kinds: {
+        Kind.usersAssignedToTrajectory,
+        DockingStationEntryKind.eventAdmittedToMission,
+        ActionProposedByAgentLoop.kind,
+        HistorySummaryAsked.kind,
+        Kind.outcomeOfProposedAction,
+      },
+    );
+    expect(await feed.first, isA<CaughtUp>());
+  });
+
+  test('a kind the deck chief does not read is refused by name', () async {
+    for (final kind in [
+      Kind.flightDirectorDecisionOnAction,
+      Kind.parse('teams-event')!,
+    ]) {
+      await expectLater(
+        LogbookReader(feeds.pathOf(loop1)).subscribe(kinds: {turn, kind}),
+        emitsError(
+          isA<ReadRefused>().having(
+            (e) => '$e',
+            'why',
+            contains('kind not fed: ${kind.name}'),
+          ),
+        ),
+      );
+    }
   });
 
   test('anything but subscribe from start is refused', () async {
