@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -60,6 +61,10 @@ final class LoopFeeds {
   static const _longestRequest = 4096;
 
   void _serve(LoopUser user, Socket socket) {
+    // A write to a loop that has hung up fails here, not where it was made.
+    unawaited(
+      socket.done.then<void>((_) {}, onError: (Object _) => _drop(socket)),
+    );
     final line = BytesBuilder();
     var answered = false;
     socket.listen(
