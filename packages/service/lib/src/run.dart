@@ -492,11 +492,15 @@ Future<void> runDeckChief({
         }
       case CaughtUp():
         caughtUp = true;
+        // Checked for them all before any is refused, so a version that stops
+        // here has refused none, and one that can read them still may.
         for (final MapEntry(key: trajectory, value: (:start, mission: _))
-            in unreadableStarts.entries.toList()) {
+            in unreadableStarts.entries) {
           if (usersToHandOut.of(trajectory) != null) {
             throw EntryUnreadable(start, 'starts a trajectory that has users');
           }
+        }
+        for (final trajectory in unreadableStarts.keys.toList()) {
           await refuse(trajectory);
         }
         if (unreadableRules case final version?) await hold(version);

@@ -1252,15 +1252,16 @@ void main() {
   );
 
   test('a start it cannot read whose trajectory still has users stops it, '
-      'naming the start and stopping no loop', () async {
+      'naming the start, stopping no loop and refusing none', () async {
     final l = runner(users: 1, loopLimits: 'team:4');
-    final bad = unreadableStart(1);
+    final [waitingToo, bad] = [unreadableStart(2), unreadableStart(1)];
     final stopped = expectLater(
       l.run,
       throwsA(isA<EntryUnreadable>().having((e) => e.entry, 'entry', bad.id)),
     );
     l.logbook
       ..add(rulesVersion())
+      ..add(waitingToo)
       ..add(bad)
       ..add(assigned(trajectoryOf(bad), missionOf(bad), 1))
       ..add(const CaughtUp(null));
