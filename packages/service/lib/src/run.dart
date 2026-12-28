@@ -12,10 +12,12 @@ import 'package:is_docking_station_entries/trajectory_followers.dart'
         EventNotAdmittedRead,
         MissionEndedRead,
         NotADecision,
+        OtherEntryUnreadable,
         RulesVersionRead,
         TrajectoryClosedRead,
         TrajectoryStarts,
-        UnreadableForTrajectoryFollowers,
+        UnreadableRulesVersion,
+        UnreadableTrajectoryStart,
         VerdictGoesOnTrajectory,
         readForTrajectoryFollowers;
 import 'package:is_flight_rules/is_flight_rules.dart'
@@ -28,11 +30,15 @@ import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
     show LoopUser, Suit;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
-    show MissionId, TrajectoryId;
+    show EntryId, MissionId, TrajectoryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show ProposalCheck;
 import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
-    show UsersAssignedToTrajectory, WaitingToStart;
+    show
+        HoldingNewStarts,
+        RefusedAtStart,
+        UsersAssignedToTrajectory,
+        WaitingToStart;
 
 import 'kinds_the_deck_chief_reads.dart';
 import 'loop_limit_per_model_account.dart';
@@ -65,6 +71,11 @@ typedef _Started = ({
 /// close stops its own; either frees the users and brings up whoever waits,
 /// oldest first.
 ///
+/// A start whose makeup it cannot read is refused, recorded once as
+/// `refused-at-start`, and never brought up. While the newest rules version is
+/// one it cannot read, recorded once as `holding-new-starts`, no trajectory is
+/// handed users; those that have them run on.
+///
 /// A step the machine refuses is tried again, through [schedule], after a
 /// wait that doubles from 2s to a minute, for as long as the trajectory is
 /// live. A try waits its turn behind the logbook's entries.
@@ -90,6 +101,13 @@ Future<void> runDeckChief({
   final started = <TrajectoryId, _Started>{};
   final waiting = <TrajectoryId>{};
   RulesVersion? rules;
+  // The newest rules version, while it is one this version cannot read.
+  EntryId? unreadableRules;
+  final holdsRecorded = <EntryId>{};
+  // Each open trajectory whose start could not be read.
+  final unreadableStarts =
+      <TrajectoryId, ({ObjectId start, MissionId mission})>{};
+  final refusalsRecorded = <TrajectoryId>{};
   // The logbook's items and the tries again, taken one at a time.
   late final StreamController<Future<void> Function()> lane;
 
@@ -104,10 +122,26 @@ Future<void> runDeckChief({
     await send(WaitingToStart.kind, null, WaitingToStart(trajectory).toBody());
   }
 
+  Future<void> refuse(TrajectoryId trajectory) async {
+    if (!refusalsRecorded.add(trajectory)) return;
+    say('${trajectory.hex}: refused at start: its start cannot be read');
+    await send(RefusedAtStart.kind, null, RefusedAtStart(trajectory).toBody());
+  }
+
+  Future<void> hold(EntryId version) async {
+    if (!holdsRecorded.add(version)) return;
+    say('holding new starts: cannot read rules version ${version.hex}');
+    await send(HoldingNewStarts.kind, null, HoldingNewStarts(version).toBody());
+  }
+
   /// False when the machine refused a step, so trying again may help.
   Future<bool> bringUp(TrajectoryId trajectory, _Started start) async {
     var held = usersToHandOut.of(trajectory);
     if (held == null) {
+      if (unreadableRules != null) {
+        await wait(trajectory, 'the newest rules version cannot be read');
+        return true;
+      }
       for (final account in start.accounts) {
         switch (loopLimits.of(account)) {
           case null:
@@ -289,6 +323,16 @@ Future<void> runDeckChief({
     }
   }
 
+  EntryUnreadable notItsMission(
+    ObjectId entry,
+    UsersAssignedToTrajectory users,
+    MissionId startedIn,
+  ) => EntryUnreadable(
+    entry,
+    'assigns ${users.trajectory.hex} to mission ${users.mission.hex}, '
+    'but it started in ${startedIn.hex}',
+  );
+
   var caughtUp = false;
   Future<void> take(Subscribed item) async {
     switch (item) {
@@ -297,16 +341,24 @@ Future<void> runDeckChief({
         final users =
             UsersAssignedToTrajectory.parse(body) ??
             (throw EntryUnreadable(id, 'not users assigned to a trajectory'));
+        // Its users stay held, so its close frees them; one still open once
+        // caught up stops the deck chief.
+        if (unreadableStarts[users.trajectory] case (
+          :final mission,
+          start: _,
+        )) {
+          if (users.mission != mission) throw notItsMission(id, users, mission);
+          if (!usersToHandOut.take(users, id)) {
+            throw EntryUnreadable(id, 'assigns users already handed out');
+          }
+          break;
+        }
         // An assignment recorded after its trajectory closed holds nothing:
         // the close already freed whatever the trajectory held.
         final start = started[users.trajectory];
         if (start == null) break;
         if (users.mission != start.mission) {
-          throw EntryUnreadable(
-            id,
-            'assigns ${users.trajectory.hex} to mission ${users.mission.hex}, '
-            'but it started in ${start.mission.hex}',
-          );
+          throw notItsMission(id, users, start.mission);
         }
         if (!usersToHandOut.take(users, id)) {
           throw EntryUnreadable(
@@ -324,7 +376,24 @@ Future<void> runDeckChief({
                   (throw EntryUnreadable(id, 'not waiting to start')))
               .trajectory,
         );
-      case Entry(:final id, recorded: final bytes):
+      case Entry(:final kind, :final id, :final body)
+          when kind == RefusedAtStart.kind:
+        final RefusedAtStart(:trajectory) =
+            RefusedAtStart.parse(body) ??
+            (throw EntryUnreadable(id, 'not a refusal at start'));
+        refusalsRecorded.add(trajectory);
+        // A refusal stands even if this version can read the start.
+        started.remove(trajectory);
+        waiting.remove(trajectory);
+        router.ended(trajectory);
+      case Entry(:final kind, :final id, :final body)
+          when kind == HoldingNewStarts.kind:
+        holdsRecorded.add(
+          (HoldingNewStarts.parse(body) ??
+                  (throw EntryUnreadable(id, 'not holding new starts')))
+              .rulesVersion,
+        );
+      case Entry(:final id, :final entryId, recorded: final bytes):
         switch (readForTrajectoryFollowers(
           bytes,
           logbookId: id,
@@ -345,6 +414,7 @@ Future<void> runDeckChief({
             }
           case RulesVersionRead(:final version, :final table):
             final newest = rules = RulesVersion(version, table);
+            unreadableRules = null;
             for (final MapEntry(key: trajectory, value: start)
                 in started.entries.toList()) {
               started[trajectory] = (
@@ -365,12 +435,13 @@ Future<void> runDeckChief({
           ):
             // The docking station writes a rules version before it admits
             // anything, so a start before one is not one it wrote.
-            final newest =
-                rules ??
-                (throw EntryUnreadable(
-                  id,
-                  'starts a trajectory before any rules version',
-                ));
+            final newest = rules;
+            if (newest == null && unreadableRules == null) {
+              throw EntryUnreadable(
+                id,
+                'starts a trajectory before any rules version',
+              );
+            }
             final at = (
               address: address,
               containingAddress: containingAddress,
@@ -380,7 +451,9 @@ Future<void> runDeckChief({
               mission: mission,
               makeup: trajectoryMakeup,
               at: at,
-              accounts: newest.accountsCallsCouldGoAs(at),
+              // Counted again at the next version this can read, before
+              // which it is handed no users.
+              accounts: newest?.accountsCallsCouldGoAs(at) ?? const {},
             );
             started[trajectory] = start;
             router.started(trajectory, item);
@@ -393,18 +466,40 @@ Future<void> runDeckChief({
               deliver(trajectory, item);
             }
           case MissionEndedRead(:final mission):
+            unreadableStarts.removeWhere((_, s) => s.mission == mission);
             await release((_, m) => m == mission, stop: caughtUp);
           case TrajectoryClosedRead(:final trajectory):
+            unreadableStarts.remove(trajectory);
             await release((t, _) => t == trajectory, stop: caughtUp);
           // Neither starts a trajectory nor joins one, so no loop is handed it.
           case EventJoinsMission():
           case EventNotAdmittedRead():
             break;
-          case UnreadableForTrajectoryFollowers(:final why):
+          case UnreadableTrajectoryStart(
+            :final trajectory,
+            :final mission,
+            :final why,
+          ):
+            say('${trajectory.hex}: cannot read its start: ${why.message}');
+            unreadableStarts[trajectory] = (start: id, mission: mission);
+            if (caughtUp) await refuse(trajectory);
+          case UnreadableRulesVersion(:final why):
+            say('cannot read rules version ${id.hex}: ${why.message}');
+            final version = unreadableRules = entryId;
+            if (caughtUp) await hold(version);
+          case OtherEntryUnreadable(:final why):
             throw EntryUnreadable(id, why.message);
         }
       case CaughtUp():
         caughtUp = true;
+        for (final MapEntry(key: trajectory, value: (:start, mission: _))
+            in unreadableStarts.entries.toList()) {
+          if (usersToHandOut.of(trajectory) != null) {
+            throw EntryUnreadable(start, 'starts a trajectory that has users');
+          }
+          await refuse(trajectory);
+        }
+        if (unreadableRules case final version?) await hold(version);
         // A trajectory closed while the deck chief was down was freed in the
         // replay without its loop stopped, so nothing unheld may run on.
         final (:loopUsers, :suits) = usersToHandOut.unheld;

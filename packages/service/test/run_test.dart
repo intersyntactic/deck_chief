@@ -75,7 +75,11 @@ import 'package:is_node_vocabulary/is_node_vocabulary.dart'
         RuleName,
         TrajectoryId;
 import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
-    show UsersAssignedToTrajectory, WaitingToStart;
+    show
+        HoldingNewStarts,
+        RefusedAtStart,
+        UsersAssignedToTrajectory,
+        WaitingToStart;
 import 'package:test/test.dart';
 
 void main() {
@@ -1142,24 +1146,6 @@ void main() {
     await l.run;
   });
 
-  test('an admission whose makeup this version cannot read stops it, naming '
-      'the entry', () async {
-    final l = runner(users: 1, loopLimits: 'team:4');
-    final old = admitted(
-      1,
-      madeUpOf: JsonObject.decode('{"whatMayLeaveThisMachine":{}}'),
-    );
-    final stopped = expectLater(
-      l.run,
-      throwsA(isA<EntryUnreadable>().having((e) => e.entry, 'entry', old.id)),
-    );
-    l.logbook
-      ..add(rulesVersion())
-      ..add(old);
-    await stopped;
-    expect(l.machine.calls, isEmpty);
-  });
-
   // A rules version whose body is [json].
   Entry rulesVersionOf(String json) => entry(
     DockingStationEntryKind.rulesVersion,
@@ -1182,17 +1168,226 @@ void main() {
     await l.run;
   });
 
-  test('a v5 rules table stops it, naming the entry', () async {
+  final rulesV5 = rulesVersionOf(
+    _rulesTableV6.replaceFirst('"format": "v6"', '"format": "v5"'),
+  );
+
+  // An admission numbered [n] whose makeup this version cannot read.
+  Entry unreadableStart(int n) => admitted(
+    n,
+    madeUpOf: JsonObject.decode('{"whatMayLeaveThisMachine":{}}'),
+  );
+
+  TrajectoryId? refusedIn(Entry entry) =>
+      RefusedAtStart.parse(entry.body)?.trajectory;
+
+  test('a start whose makeup this version cannot read is refused, and one '
+      'after it is brought up', () async {
     final l = runner(users: 1, loopLimits: 'team:4');
-    final old = rulesVersionOf(
-      _rulesTableV6.replaceFirst('"format": "v6"', '"format": "v5"'),
-    );
+    final bad = unreadableStart(1);
+    l.logbook
+      ..add(rulesVersion())
+      ..add(const CaughtUp(null))
+      ..add(bad)
+      ..add(saidOn(3, trajectoryOf(bad)))
+      ..add(admitted(2));
+    await pumpEventQueue();
+    expect(kindsOf(l.sent), [
+      'refused-at-start',
+      'users-assigned-to-trajectory',
+    ]);
+    expect(refusedIn(l.sent.first), trajectoryOf(bad));
+    expect(l.router.history(trajectoryOf(bad)), isEmpty);
+    expect(l.machine.calls.last, 'start hart-loop-1');
+
+    await l.logbook.close();
+    await l.run;
+  });
+
+  test('a refusal missing from the logbook is written once caught up; one '
+      'recorded is not written again', () async {
+    final l = runner(users: 1, loopLimits: 'team:4');
+    final [recorded, missing] = [unreadableStart(1), unreadableStart(2)];
+    l.logbook
+      ..add(rulesVersion())
+      ..add(recorded)
+      ..add(
+        entry(
+          RefusedAtStart.kind,
+          null,
+          RefusedAtStart(trajectoryOf(recorded)).toBody(),
+        ),
+      )
+      ..add(missing)
+      ..add(const CaughtUp(null));
+    await pumpEventQueue();
+    expect(l.sent.map(refusedIn), [trajectoryOf(missing)]);
+
+    await l.logbook.close();
+    await l.run;
+  });
+
+  test(
+    'a recorded refusal stands when this version can read the start',
+    () async {
+      final l = runner(users: 1, loopLimits: 'team:4');
+      final start = admitted(1);
+      l.logbook
+        ..add(rulesVersion())
+        ..add(start)
+        ..add(
+          entry(
+            RefusedAtStart.kind,
+            null,
+            RefusedAtStart(trajectoryOf(start)).toBody(),
+          ),
+        )
+        ..add(const CaughtUp(null));
+      await pumpEventQueue();
+      expect(l.sent, isEmpty);
+
+      await l.logbook.close();
+      await l.run;
+    },
+  );
+
+  test('a start it cannot read whose trajectory still has users stops it, '
+      'naming the start and stopping no loop', () async {
+    final l = runner(users: 1, loopLimits: 'team:4');
+    final bad = unreadableStart(1);
     final stopped = expectLater(
       l.run,
-      throwsA(isA<EntryUnreadable>().having((e) => e.entry, 'entry', old.id)),
+      throwsA(isA<EntryUnreadable>().having((e) => e.entry, 'entry', bad.id)),
     );
-    l.logbook.add(old);
+    l.logbook
+      ..add(rulesVersion())
+      ..add(bad)
+      ..add(assigned(trajectoryOf(bad), missionOf(bad), 1))
+      ..add(const CaughtUp(null));
     await stopped;
+    expect(l.machine.calls, isNot(contains('stop hart-loop-1')));
+    expect(l.sent, isEmpty);
+  });
+
+  // The ways a trajectory is over.
+  final overBy = [
+    ('closed', closedByOperator),
+    ('its mission ended', (Entry start) => ended(missionOf(start))),
+  ];
+
+  for (final (what, end) in overBy) {
+    test('a start it cannot read, whose trajectory had users and is over '
+        '($what), stops nothing, and its users go to the next', () async {
+      final l = runner(users: 1, loopLimits: 'team:4');
+      final bad = unreadableStart(1);
+      l.logbook
+        ..add(rulesVersion())
+        ..add(bad)
+        ..add(assigned(trajectoryOf(bad), missionOf(bad), 1))
+        ..add(end(bad))
+        ..add(admitted(2))
+        ..add(const CaughtUp(null));
+      await pumpEventQueue();
+      expect(kindsOf(l.sent), ['users-assigned-to-trajectory']);
+      expect(l.machine.calls.last, 'start hart-loop-1');
+
+      await l.logbook.close();
+      await l.run;
+    });
+  }
+
+  for (final (what, end) in overBy) {
+    test('a start it cannot read that is over ($what) before it had users is '
+        'not refused', () async {
+      final l = runner(users: 1, loopLimits: 'team:4');
+      final bad = unreadableStart(1);
+      l.logbook
+        ..add(rulesVersion())
+        ..add(bad)
+        ..add(end(bad))
+        ..add(const CaughtUp(null));
+      await pumpEventQueue();
+      expect(l.sent, isEmpty);
+
+      await l.logbook.close();
+      await l.run;
+    });
+  }
+
+  test('users assigned to a start it cannot read, in another mission, stop '
+      'it, naming the assignment', () async {
+    final l = runner(users: 1, loopLimits: 'team:4');
+    final bad = unreadableStart(1);
+    final wrong = assigned(trajectoryOf(bad), missionOf(admitted(2)), 1);
+    final stopped = expectLater(
+      l.run,
+      throwsA(isA<EntryUnreadable>().having((e) => e.entry, 'entry', wrong.id)),
+    );
+    l.logbook
+      ..add(rulesVersion())
+      ..add(bad)
+      ..add(wrong);
+    await stopped;
+  });
+
+  test('a rules version it cannot read holds new starts and stops no loop; '
+      'the next it can read starts whoever waited', () async {
+    final l = runner(users: 2, loopLimits: 'team:4');
+    l.logbook
+      ..add(rulesVersion())
+      ..add(admitted(1))
+      ..add(const CaughtUp(null));
+    await pumpEventQueue();
+    l.sent.clear();
+    l.machine.calls.clear();
+
+    final late = admitted(2);
+    l.logbook
+      ..add(rulesV5)
+      ..add(late);
+    await pumpEventQueue();
+    expect(kindsOf(l.sent), ['holding-new-starts', 'waiting-to-start']);
+    expect(
+      HoldingNewStarts.parse(l.sent.first.body)?.rulesVersion,
+      rulesV5.entryId,
+    );
+    expect(l.machine.calls, isEmpty);
+
+    l.logbook.add(rulesVersionOf(_rulesTableV6));
+    await pumpEventQueue();
+    expect(l.machine.calls, isEmpty, reason: 'claude has no loop limit here');
+    l.logbook.add(rulesVersion());
+    await pumpEventQueue();
+    expect(kindsOf(l.sent).last, 'users-assigned-to-trajectory');
+    expect(l.machine.calls.last, 'start hart-loop-2');
+
+    await l.logbook.close();
+    await l.run;
+  });
+
+  test('restarted under a rules version it cannot read, it brings up who has '
+      'users and nobody else, and records the hold once', () async {
+    final l = runner(users: 2, loopLimits: 'team:4');
+    final [held, fresh] = [admitted(1), admitted(2)];
+    l.logbook
+      ..add(rulesV5)
+      ..add(
+        entry(
+          HoldingNewStarts.kind,
+          null,
+          HoldingNewStarts(rulesV5.entryId).toBody(),
+        ),
+      )
+      ..add(held)
+      ..add(assigned(trajectoryOf(held), missionOf(held), 1))
+      ..add(fresh)
+      ..add(const CaughtUp(null));
+    await pumpEventQueue();
+    expect(kindsOf(l.sent), ['waiting-to-start']);
+    expect(l.machine.calls.last, 'start hart-loop-1');
+
+    await l.logbook.close();
+    await l.run;
   });
 
   test('a start before any rules version stops it, naming the entry', () async {

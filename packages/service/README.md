@@ -59,6 +59,19 @@ recorded once, as `waiting-to-start` (`{"trajectory": <hex>}`). Its
 trajectory's close or a new rules version can make room, and whoever waits
 is brought up oldest first. A new rules version never stops a running loop.
 
+## What it cannot read
+
+- **A trajectory's start** whose makeup, post endpoint or addresses it cannot
+  read: that trajectory is refused, recorded once as `refused-at-start`
+  (`{"trajectory": <hex>}`), and never runs. The rest carry on. If the
+  trajectory already has users, the deck chief stops instead: it could
+  neither run it nor free them.
+- **The newest rules version**: no trajectory is handed users until a version
+  it can read, recorded once as `holding-new-starts`
+  (`{"rulesVersion": <hex>}`). Trajectories that have users run on, and a new
+  one waits.
+- **Any other entry of a kind it reads**: it stops, with exit status 65.
+
 ## The `users-assigned-to-trajectory` entry
 
     {"trajectory": <hex>, "mission": <hex>, "loopUser": "<agency>-loop-<n>",
@@ -88,7 +101,8 @@ on its subscription, so taking the same assignment twice is a no-op.
 
 ## Exit status
 
-- 65: an entry it cannot read; starting again meets it again.
+- 65: an entry it cannot read and cannot carry on without (see "What it cannot
+  read"); starting again meets it again.
 - 75: the logbook was unreachable or failed; starting again retries.
 - 78: a setting is missing or wrong, or the logbook refused it.
 - 1: the logbook broke its protocol, or the subscription ended.

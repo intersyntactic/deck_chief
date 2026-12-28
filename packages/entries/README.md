@@ -11,6 +11,12 @@ Each reads an entry's body strictly and writes back the same bytes.
 - `WaitingToStart`: kind `waiting-to-start`. The trajectory has started and
   no loop, loop user or suit is free for it yet. Body:
   `{"trajectory": <hex>}`.
+- `RefusedAtStart`: kind `refused-at-start`. The deck chief could not read
+  what the trajectory is made up of, so it never runs. Body:
+  `{"trajectory": <hex>}`.
+- `HoldingNewStarts`: kind `holding-new-starts`. The deck chief could not read
+  the newest rules version, so no trajectory gets users until one it can read.
+  Body: `{"rulesVersion": <hex>}`.
 
 Each has `kind`, `fromJson` (a `JsonFieldException` for anything but exactly
 its fields), `parse` (an entry's body, or null), `toJson` and `toBody`.

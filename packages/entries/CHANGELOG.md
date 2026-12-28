@@ -1,5 +1,9 @@
 ## 0.5.0
 
+- `RefusedAtStart`, kind `refused-at-start`: a trajectory whose makeup the
+  deck chief could not read, which never runs.
+- `HoldingNewStarts`, kind `holding-new-starts`: the newest rules version
+  could not be read, so no trajectory is handed users until one can.
 - `is_logbook_vocabulary` ^0.12.0, whose `Kind` is a different Dart type from
   0.11's, so a reader moves both together. The entries and their JSON are
   unchanged.

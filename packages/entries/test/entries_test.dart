@@ -87,4 +87,39 @@ void main() {
       });
     }
   });
+
+  for (final (name, field, parse) in [
+    (
+      'refused-at-start',
+      'trajectory',
+      (Uint8List b) => RefusedAtStart.parse(b)?.toBody(),
+    ),
+    (
+      'holding-new-starts',
+      'rulesVersion',
+      (Uint8List b) => HoldingNewStarts.parse(b)?.toBody(),
+    ),
+  ]) {
+    group(name, () {
+      test('a body round-trips byte for byte', () {
+        final literal = bytes('{"$field":"$t"}');
+        expect(parse(literal), literal);
+      });
+
+      for (final (why, body) in [
+        ('a second field', '{"$field":"$t","x":1}'),
+        ('no $field', '{}'),
+        ('a $field that is not an id', '{"$field":"x"}'),
+      ]) {
+        test('$why is no body of it', () {
+          expect(parse(bytes(body)), isNull);
+        });
+      }
+    });
+  }
+
+  test('the kinds of a refusal and a hold are as readers know them', () {
+    expect(RefusedAtStart.kind.name, 'refused-at-start');
+    expect(HoldingNewStarts.kind.name, 'holding-new-starts');
+  });
 }
