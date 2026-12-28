@@ -138,6 +138,30 @@ void main() {
     await got.cancel();
   });
 
+  test('a loop that hangs up before it is answered ends only its own '
+      'connection', () async {
+    router.rooted(a, entry(UsersAssignedToTrajectory.kind, null, 'a', on: a));
+    // Enough that the answer cannot fit in the socket's buffer.
+    for (var i = 0; i < 64; i++) {
+      router.route(entry(turn, null, '$i${'x' * 65536}', on: a));
+    }
+    for (final request in ['subscribe * from start\n', 'tip x\n']) {
+      for (var i = 0; i < 20; i++) {
+        final socket = await Socket.connect(
+          InternetAddress(feeds.pathOf(loop1), type: InternetAddressType.unix),
+          0,
+        );
+        socket.add(ascii.encode(request));
+        await socket.flush();
+        socket.destroy();
+      }
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+
+    final feed = LogbookReader(feeds.pathOf(loop1)).subscribe();
+    expect(await feed.where((item) => item is CaughtUp).first, isNotNull);
+  });
+
   test('anything but subscribe from start is refused', () async {
     final socket = await Socket.connect(
       InternetAddress(feeds.pathOf(loop1), type: InternetAddressType.unix),
