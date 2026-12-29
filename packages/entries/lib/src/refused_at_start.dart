@@ -6,7 +6,8 @@ import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 
 /// [trajectory] was admitted, but the deck chief could not read what it is
-/// made up of, so it never gets users and never runs. Written once, on a
+/// made up of, or
+/// an event on it before it had users, so it never gets users and never runs. Written once, on a
 /// chain of its own, so the entry names the trajectory itself. Why is for
 /// the operator, so it is not here.
 final class RefusedAtStart {

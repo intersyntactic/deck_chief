@@ -118,6 +118,39 @@ void main() {
     });
   }
 
+  group('TrajectoryStoppedAtUnreadableEntry', () {
+    final root = 'c3' * 32;
+    final literal = '$root\n{"entry":"$m","trajectory":"$t"}';
+
+    test('a body round-trips byte for byte', () {
+      final read = TrajectoryStoppedAtUnreadableEntry.parse(bytes(literal))!;
+      expect(read.usersAssigned.hex, root);
+      expect(read.unreadable.hex, m);
+      expect(read.trajectory.hex, t);
+      expect(read.toBody(), bytes(literal));
+    });
+
+    test('its kind is trajectory-stopped-at-unreadable-entry', () {
+      expect(
+        TrajectoryStoppedAtUnreadableEntry.kind.name,
+        'trajectory-stopped-at-unreadable-entry',
+      );
+    });
+
+    for (final (why, body) in [
+      ('no first line', '{"entry":"$m","trajectory":"$t"}'),
+      ('a first line that is no id', 'x\n{"entry":"$m","trajectory":"$t"}'),
+      ('a third field', literal.replaceFirst('}', ',"x":1}')),
+      ('no entry', '$root\n{"trajectory":"$t"}'),
+      ('a trajectory that is not one', literal.replaceFirst(t, 'x')),
+      ('nothing after the first line', '$root\n'),
+    ]) {
+      test('$why is no body of it', () {
+        expect(TrajectoryStoppedAtUnreadableEntry.parse(bytes(body)), isNull);
+      });
+    }
+  });
+
   test('the kinds of a refusal and a hold are as readers know them', () {
     expect(RefusedAtStart.kind.name, 'refused-at-start');
     expect(HoldingNewStarts.kind.name, 'holding-new-starts');
