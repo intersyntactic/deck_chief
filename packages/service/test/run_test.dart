@@ -1421,10 +1421,15 @@ void main() {
       ..add(b);
     await pumpEventQueue();
     l.sent.clear();
+    l.delivered.clear();
     l.machine.refusedStops = 1;
-    l.logbook.add(unreadable(saidOn(3, trajectoryOf(a))));
+    l.logbook
+      ..add(unreadable(saidOn(3, trajectoryOf(a))))
+      ..add(saidOn(4, trajectoryOf(a)));
     await pumpEventQueue();
     expect(l.sent, isEmpty);
+    expect(l.delivered, isEmpty, reason: 'its loop would not know of the gap');
+    expect(l.router.history(trajectoryOf(a)), isEmpty);
 
     l.scheduled.single.$2();
     await pumpEventQueue();
@@ -1575,6 +1580,37 @@ void main() {
       await l.run;
     });
   }
+
+  test('while a refused stop waits to be tried again, another user being '
+      'stopped does not try it too', () async {
+    final l = runner(
+      users: 2,
+      loopLimits: 'team:4',
+      refuseStops: [RefusedHole(some)],
+    );
+    final [a, b] = [admitted(1), admitted(2)];
+    l.logbook
+      ..add(rulesVersion())
+      ..add(const CaughtUp(null))
+      ..add(a)
+      ..add(b)
+      ..add(unreadable(saidOn(3, trajectoryOf(a))));
+    await pumpEventQueue();
+    l.machine.refusedStops = 1;
+    l.logbook.add(closed(b, 2));
+    await pumpEventQueue();
+    expect(l.scheduled, hasLength(2));
+
+    l.scheduled.last.$2();
+    await pumpEventQueue();
+    expect(kindsOf(l.sent), isNot(contains(stopKind)));
+    l.scheduled.first.$2();
+    await pumpEventQueue();
+    expect(kindsOf(l.sent).last, stopKind);
+
+    await l.logbook.close();
+    await l.run;
+  });
 
   test(
     'a stop the logbook refuses for any other reason ends the run',

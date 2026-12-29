@@ -131,7 +131,8 @@ Future<void> runDeckChief({
   // The first event it could not read on each open trajectory that has one,
   // or that a recorded stop names.
   final unreadableEvents = <TrajectoryId, EntryId>{};
-  final stopsRecorded = <TrajectoryId>{};
+  // Those whose stop is recorded, needs no record, or was given up on.
+  final stopsSettled = <TrajectoryId>{};
   // Every trajectory the logbook has started, over or not.
   final trajectoriesStarted = <TrajectoryId>{};
   // The logbook's items and the tries again, taken one at a time.
@@ -154,6 +155,15 @@ Future<void> runDeckChief({
       .where((s) => usersToHandOut.of(s.key) != null)
       .where((s) => !stoppedForGood(s.key))
       .length;
+
+  /// [entry] is an event on [trajectory] it cannot read. Its loop is handed
+  /// nothing more, even while it is still stopping: it would act on what
+  /// follows without knowing what it missed.
+  void unreadableOn(TrajectoryId trajectory, EntryId entry) {
+    if (unreadableEvents.containsKey(trajectory)) return;
+    unreadableEvents[trajectory] = entry;
+    router.ended(trajectory);
+  }
 
   void forget(TrajectoryId trajectory) {
     router.ended(trajectory);
@@ -308,6 +318,7 @@ Future<void> runDeckChief({
   }
 
   final recordTries = <TrajectoryId, int>{};
+  final recordTryPending = <TrajectoryId>{};
 
   /// Records that [trajectory] was stopped, once its loop and programs have.
   /// The logbook refuses it while an entry before it is lost, which may never
@@ -317,7 +328,8 @@ Future<void> runDeckChief({
     final held = usersToHandOut.of(trajectory);
     if (unreadable == null ||
         held == null ||
-        stopsRecorded.contains(trajectory) ||
+        stopsSettled.contains(trajectory) ||
+        recordTryPending.contains(trajectory) ||
         !stoppedForGood(trajectory)) {
       return;
     }
@@ -332,23 +344,28 @@ Future<void> runDeckChief({
           unreadable: unreadable,
         ).toBody(),
       );
-      stopsRecorded.add(trajectory);
+      stopsSettled.add(trajectory);
     } on EntryRefused catch (e) {
       final refusal = e.refusal;
       if (refusal is RefusedTrajectoryClosed ||
           refusal is RefusedMissionEnded) {
         // It is over, which its close or its mission's end says next.
-        stopsRecorded.add(trajectory);
+        stopsSettled.add(trajectory);
       } else if (refusal is RefusedHole) {
         final tried = recordTries[trajectory] =
             (recordTries[trajectory] ?? 0) + 1;
         if (tried > _mostRecordTries) {
           say('${trajectory.hex}: its stop is not recorded: ${refusal.why}');
+          stopsSettled.add(trajectory);
           return;
         }
+        recordTryPending.add(trajectory);
         schedule(Duration(seconds: min(1 << min(tried, 6), 60)), () {
           if (lane.isClosed) return;
-          lane.add(() => recordStop(trajectory));
+          lane.add(() {
+            recordTryPending.remove(trajectory);
+            return recordStop(trajectory);
+          });
         });
       } else {
         rethrow;
@@ -476,6 +493,7 @@ Future<void> runDeckChief({
             'does not hand out or has already handed out',
           );
         }
+        if (unreadableEvents.containsKey(users.trajectory)) break;
         router.rooted(users.trajectory, item);
         if (caughtUp) deliver(users.trajectory, item);
       case Entry(:final kind, :final id, :final body)
@@ -498,10 +516,10 @@ Future<void> runDeckChief({
         final TrajectoryStoppedAtUnreadableEntry(:trajectory, :unreadable) =
             TrajectoryStoppedAtUnreadableEntry.parse(body) ??
             (throw EntryUnreadable(id, 'not a stop at an unreadable entry'));
-        stopsRecorded.add(trajectory);
+        stopsSettled.add(trajectory);
         // A stop stands even if this version can read the event.
         if (started.containsKey(trajectory)) {
-          unreadableEvents.putIfAbsent(trajectory, () => unreadable);
+          unreadableOn(trajectory, unreadable);
         }
       case Entry(:final kind, :final id, :final body)
           when kind == HoldingNewStarts.kind:
@@ -613,7 +631,7 @@ Future<void> runDeckChief({
               '${why.message}',
             );
             if (unreadableEvents.containsKey(trajectory)) break;
-            unreadableEvents[trajectory] = entryId;
+            unreadableOn(trajectory, entryId);
             if (caughtUp) {
               await stopAtUnreadableEvent(trajectory);
               // It may have left a place under an account's limit.
@@ -692,7 +710,7 @@ void _later(Duration after, void Function() then) => Timer(after, then);
 
 const _startCannotBeRead = 'its start cannot be read';
 
-/// About five minutes of trying.
+/// About six minutes of trying.
 const _mostRecordTries = 10;
 
 /// The logbook refused an entry of [kind], for [refusal].
