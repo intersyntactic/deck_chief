@@ -7,7 +7,7 @@ import 'dart:typed_data';
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
-    show ActionProposedByAgentLoop, HistorySummaryAsked;
+    show ActionProposedByAgentLoop, HistorySummaryAsked, RefusalNoticeAsked;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart'
     show DockingStationEntryKind;
 import 'package:is_logbook_client/is_logbook_client.dart';
@@ -147,6 +147,7 @@ void main() {
         DockingStationEntryKind.eventAdmittedToMission,
         ActionProposedByAgentLoop.kind,
         HistorySummaryAsked.kind,
+        RefusalNoticeAsked.kind,
         Kind.outcomeOfProposedAction,
       },
     );

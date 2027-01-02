@@ -1922,6 +1922,9 @@ const _rulesTableV6 = r'''
   "askWhetherToGoOn": "Go on for {rounds} more rounds?",
   "startingModel": {"account": "team", "model": "m"},
   "people": {"nick": ["teams:t/p"]},
+  "refusalNotices": [],
+  "noticeLimits": [],
+  "replyLengths": [],
   "postShapes": {
     "slack_message": {
       "platform": "slack",
@@ -1933,25 +1936,18 @@ const _rulesTableV6 = r'''
         },
         "response": {"createdAt":["ts"],"refusingStatuses":[429]}
       },
-      "escapeTables": {"slack": {"&": "&amp;", "<": "&lt;", ">": "&gt;"}},
-      "templates": {
-        "message": {
+      "post": {
+        "body": {
           "object": {
             "channel": {"pinned": "channel"},
             "thread_ts": {"pinned": "thread_ts"},
             "text": {
-              "text": {
-                "source": "post",
-                "escape": "slack",
-                "maxLength": 4000,
-                "nonEmpty": true
-              }
+              "place": {"name": "text", "takes": "text", "mayBeLeftOut": false}
             }
           }
-        }
-      },
-      "body": "message",
-      "maxRequestsPerPost": 3
+        },
+        "maxRequestsPerPost": 3
+      }
     }
   },
   "rules": [
