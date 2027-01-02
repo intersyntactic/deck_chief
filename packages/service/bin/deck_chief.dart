@@ -87,7 +87,7 @@ Future<void> main() async {
             Written(:final entry) || AlreadyRecorded(:final entry) => entry,
             // Everything the deck chief writes starts a chain of its own.
             NotTip(:final tip) => throw StateError('$kind: not tip, $tip is'),
-            WriteRefused(:final why) => _stop(badConfig, '$kind refused: $why'),
+            WriteRefused(:final refusal) => throw EntryRefused(kind, refusal),
             WriteFailed(:final why) => _stop(
               logbookUnavailable,
               '$kind failed: $why',
@@ -106,6 +106,8 @@ Future<void> main() async {
     );
   } on EntryUnreadable catch (e) {
     _stop(unreadableEntry, '$e');
+  } on EntryRefused catch (e) {
+    _stop(badConfig, '$e');
   } on ReadFailure catch (e) {
     _stop(switch (e) {
       // The logbook never skips an entry it owes, so starting again meets it.

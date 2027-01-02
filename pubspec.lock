@@ -210,8 +210,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/entries"
-      ref: "4e1392401ce5253bec755eaa462a0ffa5d01f2df"
-      resolved-ref: "4e1392401ce5253bec755eaa462a0ffa5d01f2df"
+      ref: e51ae549eeb0c9e566283f0fee164b195e9deedb
+      resolved-ref: e51ae549eeb0c9e566283f0fee164b195e9deedb
       url: "https://github.com/intersyntactic/docking_station"
     source: git
     version: "0.38.0"

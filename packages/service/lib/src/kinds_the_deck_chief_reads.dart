@@ -4,6 +4,7 @@ import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
     show
         HoldingNewStarts,
         RefusedAtStart,
+        TrajectoryStoppedAtUnreadableEntry,
         UsersAssignedToTrajectory,
         WaitingToStart;
 import 'package:is_docking_station_entries/trajectory_followers.dart'
@@ -24,6 +25,7 @@ final Set<Kind> kindsTheDeckChiefReads = Set.unmodifiable({
   UsersAssignedToTrajectory.kind,
   WaitingToStart.kind,
   RefusedAtStart.kind,
+  TrajectoryStoppedAtUnreadableEntry.kind,
   HoldingNewStarts.kind,
   ActionProposedByAgentLoop.kind,
   HistorySummaryAsked.kind,

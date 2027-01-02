@@ -50,7 +50,7 @@ dependency_overrides:
     git:
       url: https://github.com/intersyntactic/docking_station
       path: packages/entries
-      ref: 4e1392401ce5253bec755eaa462a0ffa5d01f2df
+      ref: e51ae549eeb0c9e566283f0fee164b195e9deedb
   is_outcome_vocabulary:
     git:
       url: https://github.com/intersyntactic/outcome_vocabulary

@@ -1,7 +1,12 @@
 ## 0.5.0
 
 - `RefusedAtStart`, kind `refused-at-start`: a trajectory whose makeup the
-  deck chief could not read, which never runs.
+  deck chief could not read, or that has an event it could not read before
+  it had users. It never runs.
+- `TrajectoryStoppedAtUnreadableEntry`, kind
+  `trajectory-stopped-at-unreadable-entry`: a trajectory with users, stopped
+  because an event on it could not be read. The first entry here that attaches
+  to another, so a sender table needs an `attaches-as:` line for it.
 - `HoldingNewStarts`, kind `holding-new-starts`: the newest rules version
   could not be read, so no trajectory is handed users until one can.
 - `is_logbook_vocabulary` ^0.12.0, whose `Kind` is a different Dart type from

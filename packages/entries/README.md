@@ -12,14 +12,22 @@ Each reads an entry's body strictly and writes back the same bytes.
   no loop, loop user or suit is free for it yet. Body:
   `{"trajectory": <hex>}`.
 - `RefusedAtStart`: kind `refused-at-start`. The deck chief could not read
-  what the trajectory is made up of, so it never runs. Body:
+  what the trajectory is made up of, or an event on it before it had users, so
+  it never runs. Body:
   `{"trajectory": <hex>}`.
+- `TrajectoryStoppedAtUnreadableEntry`: kind
+  `trajectory-stopped-at-unreadable-entry`. The deck chief could not read an
+  event on the trajectory, so it stopped its loop and programs. The trajectory
+  keeps its users until it is closed. Attached to its users-assigned entry,
+  whose id is the body's first line: `<hex>\n{"entry": <hex>, "trajectory": <hex>}`.
 - `HoldingNewStarts`: kind `holding-new-starts`. The deck chief could not read
   the newest rules version, so no trajectory gets users until one it can read.
   Body: `{"rulesVersion": <hex>}`.
 
-Each has `kind`, `fromJson` (a `JsonFieldException` for anything but exactly
-its fields), `parse` (an entry's body, or null), `toJson` and `toBody`.
+Each has `kind`, `parse` (an entry's body, or null) and `toBody`. All but
+`TrajectoryStoppedAtUnreadableEntry`, whose body is not JSON alone, also have
+`fromJson` (a `JsonFieldException` for anything but exactly its fields) and
+`toJson`.
 
 ```dart
 final assigned = UsersAssignedToTrajectory.parse(entry.body);

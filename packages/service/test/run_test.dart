@@ -58,7 +58,15 @@ import 'package:is_flight_rules/is_flight_rules.dart'
         TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, Subscribed;
-import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
+    show
+        Kind,
+        RefusalWithoutDetail,
+        RefusedHole,
+        RefusedMissionEnded,
+        RefusedTrajectoryClosed,
+        RefusedWithoutDetail,
+        WriteRefusal;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndAccount, ModelName, ModelTextPiece, ModelTextRetracted;
 import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
@@ -78,6 +86,7 @@ import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
     show
         HoldingNewStarts,
         RefusedAtStart,
+        TrajectoryStoppedAtUnreadableEntry,
         UsersAssignedToTrajectory,
         WaitingToStart;
 import 'package:test/test.dart';
@@ -329,8 +338,13 @@ void main() {
     Future<void> run,
   })
   // [users] loop users and as many suits, or root alone when [users] is
-  // null.
-  runner({required int? users, required String loopLimits}) {
+  // null. The logbook refuses the first stops recorded with [refuseStops].
+  runner({
+    required int? users,
+    required String loopLimits,
+    List<WriteRefusal> refuseStops = const [],
+  }) {
+    final refusals = [...refuseStops];
     final logbook = StreamController<Subscribed>();
     final sent = <Entry>[];
     final said = <String>[];
@@ -347,6 +361,10 @@ void main() {
         },
       ),
       send: (kind, previous, body) async {
+        if (kind == TrajectoryStoppedAtUnreadableEntry.kind &&
+            refusals.isNotEmpty) {
+          throw EntryRefused(kind, refusals.removeAt(0));
+        }
         final e = entry(kind, previous, body);
         sent.add(e);
         logbook.add(e);
@@ -1314,6 +1332,381 @@ void main() {
       await l.run;
     });
   }
+
+  // [decision] with who decided it made no one this version knows.
+  Entry unreadable(Entry decision) {
+    final json = JsonObject.decode(utf8.decode(decision.body));
+    return entry(
+      decision.kind,
+      decision.previous,
+      utf8.encode(
+        jsonEncode(
+          JsonObject.of({
+            for (final key in json.keys) key: json.raw(key),
+            'by': 'nobody',
+          }),
+        ),
+      ),
+    );
+  }
+
+  TrajectoryStoppedAtUnreadableEntry? stopIn(Entry entry) =>
+      entry.kind == TrajectoryStoppedAtUnreadableEntry.kind
+      ? TrajectoryStoppedAtUnreadableEntry.parse(entry.body)
+      : null;
+
+  final stopKind = TrajectoryStoppedAtUnreadableEntry.kind.name;
+
+  test('an event it cannot read stops its trajectory alone, then records that '
+      'once, and its users go to no other', () async {
+    final l = runner(users: 2, loopLimits: 'team:4');
+    final [a, b] = [admitted(1), admitted(2)];
+    l.logbook
+      ..add(rulesVersion())
+      ..add(const CaughtUp(null))
+      ..add(a)
+      ..add(b);
+    await pumpEventQueue();
+    final root = l.sent.first;
+    l.sent.clear();
+    l.machine.calls.clear();
+
+    final bad = unreadable(saidOn(3, trajectoryOf(a)));
+    l.logbook
+      ..add(bad)
+      ..add(unreadable(saidOn(4, trajectoryOf(a))))
+      ..add(admitted(5));
+    await pumpEventQueue();
+    expect(l.machine.calls, ['stop hart-loop-1', 'close hart-suit-1']);
+    expect(kindsOf(l.sent), [stopKind, 'waiting-to-start']);
+    final stop = stopIn(l.sent.first)!;
+    expect(stop.usersAssigned.hex, root.id.hex);
+    expect(stop.trajectory, trajectoryOf(a));
+    expect(stop.unreadable, bad.entryId);
+
+    // Its close frees them.
+    l.logbook.add(closed(a, 1));
+    await pumpEventQueue();
+    expect(kindsOf(l.sent).last, 'users-assigned-to-trajectory');
+    expect(l.machine.calls.last, 'start hart-loop-1');
+
+    await l.logbook.close();
+    await l.run;
+  });
+
+  test('a stopped trajectory leaves its place under the limit', () async {
+    final l = runner(users: 2, loopLimits: 'team:1');
+    final [a, b] = [admitted(1), admitted(2)];
+    l.logbook
+      ..add(rulesVersion())
+      ..add(const CaughtUp(null))
+      ..add(a)
+      ..add(b)
+      ..add(unreadable(saidOn(3, trajectoryOf(a))));
+    await pumpEventQueue();
+    expect(l.machine.calls.last, 'start hart-loop-2');
+
+    await l.logbook.close();
+    await l.run;
+  });
+
+  test('a stop is recorded only once the loop has stopped, and the place it '
+      'holds is kept until then', () async {
+    final l = runner(users: 2, loopLimits: 'team:1');
+    final [a, b] = [admitted(1), admitted(2)];
+    l.logbook
+      ..add(rulesVersion())
+      ..add(const CaughtUp(null))
+      ..add(a)
+      ..add(b);
+    await pumpEventQueue();
+    l.sent.clear();
+    l.delivered.clear();
+    l.machine.refusedStops = 1;
+    l.logbook
+      ..add(unreadable(saidOn(3, trajectoryOf(a))))
+      ..add(saidOn(4, trajectoryOf(a)));
+    await pumpEventQueue();
+    expect(l.sent, isEmpty);
+    expect(l.delivered, isEmpty, reason: 'its loop would not know of the gap');
+    expect(l.router.history(trajectoryOf(a)), isEmpty);
+
+    l.scheduled.single.$2();
+    await pumpEventQueue();
+    expect(kindsOf(l.sent), [stopKind, 'users-assigned-to-trajectory']);
+
+    await l.logbook.close();
+    await l.run;
+  });
+
+  test('an event it cannot read on a trajectory waiting for users refuses '
+      'it', () async {
+    final l = runner(users: 1, loopLimits: 'team:4');
+    final [a, b] = [admitted(1), admitted(2)];
+    l.logbook
+      ..add(rulesVersion())
+      ..add(const CaughtUp(null))
+      ..add(a)
+      ..add(b)
+      ..add(unreadable(saidOn(3, trajectoryOf(b))))
+      ..add(closed(a, 1));
+    await pumpEventQueue();
+    expect(kindsOf(l.sent), [
+      'users-assigned-to-trajectory',
+      'waiting-to-start',
+      'refused-at-start',
+    ]);
+    expect(refusedIn(l.sent.last), trajectoryOf(b));
+
+    await l.logbook.close();
+    await l.run;
+  });
+
+  for (final (what, recorded) in [
+    ('recorded', true),
+    ('not recorded', false),
+  ]) {
+    test('after a restart, a trajectory with an event it cannot read, its stop '
+        '$what, is stopped and not started', () async {
+      final l = runner(users: 2, loopLimits: 'team:4');
+      final [a, b] = [admitted(1), admitted(2)];
+      final root = assigned(trajectoryOf(a), missionOf(a), 1);
+      // Once recorded, a stop stands though this version reads the event.
+      final event = saidOn(3, trajectoryOf(a));
+      final bad = recorded ? event : unreadable(event);
+      l.logbook
+        ..add(rulesVersion())
+        ..add(a)
+        ..add(root)
+        ..add(b)
+        ..add(bad);
+      if (recorded) {
+        l.logbook.add(
+          entry(
+            TrajectoryStoppedAtUnreadableEntry.kind,
+            null,
+            TrajectoryStoppedAtUnreadableEntry(
+              usersAssigned: root.entryId,
+              trajectory: trajectoryOf(a),
+              unreadable: bad.entryId,
+            ).toBody(),
+            on: trajectoryOf(a),
+          ),
+        );
+      }
+      l.logbook.add(const CaughtUp(null));
+      await pumpEventQueue();
+      expect(l.machine.calls, contains('stop hart-loop-1'));
+      expect(l.machine.calls, isNot(contains('start hart-loop-1')));
+      expect(l.machine.calls.last, 'start hart-loop-2');
+      expect(kindsOf(l.sent), [
+        if (!recorded) stopKind,
+        'users-assigned-to-trajectory',
+      ]);
+
+      await l.logbook.close();
+      await l.run;
+    });
+  }
+
+  test('a loop start being tried again is not, once an event on it cannot be '
+      'read', () async {
+    final l = runner(users: 1, loopLimits: 'team:4');
+    final a = admitted(1);
+    l.machine.refusedStarts = 1;
+    l.logbook
+      ..add(rulesVersion())
+      ..add(const CaughtUp(null))
+      ..add(a)
+      ..add(unreadable(saidOn(3, trajectoryOf(a))));
+    await pumpEventQueue();
+    l.machine.calls.clear();
+    l.scheduled.single.$2();
+    await pumpEventQueue();
+    expect(l.machine.calls, isEmpty);
+
+    await l.logbook.close();
+    await l.run;
+  });
+
+  final some = ObjectId.parse('a' * 64)!;
+  for (final (what, refusal) in [
+    ('trajectory closed', RefusedTrajectoryClosed(some)),
+    ('mission ended', RefusedMissionEnded(some)),
+  ]) {
+    test('a stop the logbook refuses since its $what is let be', () async {
+      final l = runner(users: 1, loopLimits: 'team:4', refuseStops: [refusal]);
+      final a = admitted(1);
+      l.logbook
+        ..add(rulesVersion())
+        ..add(const CaughtUp(null))
+        ..add(a)
+        ..add(unreadable(saidOn(3, trajectoryOf(a))));
+      await pumpEventQueue();
+      expect(l.scheduled, isEmpty);
+      expect(kindsOf(l.sent), ['users-assigned-to-trajectory']);
+
+      await l.logbook.close();
+      await l.run;
+    });
+  }
+
+  for (final (what, holes, tries, written) in [
+    ('is tried again until it is taken', 2, 2, true),
+    ('is given up after ten more tries', 11, 10, false),
+  ]) {
+    test('a stop the logbook refuses for lost bytes $what', () async {
+      final l = runner(
+        users: 1,
+        loopLimits: 'team:4',
+        refuseStops: [for (var i = 0; i < holes; i++) RefusedHole(some)],
+      );
+      final a = admitted(1);
+      l.logbook
+        ..add(rulesVersion())
+        ..add(const CaughtUp(null))
+        ..add(a)
+        ..add(unreadable(saidOn(3, trajectoryOf(a))));
+      await pumpEventQueue();
+      for (var i = 0; i < tries; i++) {
+        expect(l.scheduled, hasLength(i + 1));
+        l.scheduled.last.$2();
+        await pumpEventQueue();
+      }
+      expect(l.scheduled, hasLength(tries));
+      expect(kindsOf(l.sent).contains(stopKind), written);
+
+      await l.logbook.close();
+      await l.run;
+    });
+  }
+
+  test('while a refused stop waits to be tried again, another user being '
+      'stopped does not try it too', () async {
+    final l = runner(
+      users: 2,
+      loopLimits: 'team:4',
+      refuseStops: [RefusedHole(some)],
+    );
+    final [a, b] = [admitted(1), admitted(2)];
+    l.logbook
+      ..add(rulesVersion())
+      ..add(const CaughtUp(null))
+      ..add(a)
+      ..add(b)
+      ..add(unreadable(saidOn(3, trajectoryOf(a))));
+    await pumpEventQueue();
+    l.machine.refusedStops = 1;
+    l.logbook.add(closed(b, 2));
+    await pumpEventQueue();
+    expect(l.scheduled, hasLength(2));
+
+    l.scheduled.last.$2();
+    await pumpEventQueue();
+    expect(kindsOf(l.sent), isNot(contains(stopKind)));
+    l.scheduled.first.$2();
+    await pumpEventQueue();
+    expect(kindsOf(l.sent).last, stopKind);
+
+    await l.logbook.close();
+    await l.run;
+  });
+
+  test(
+    'a stop the logbook refuses for any other reason ends the run',
+    () async {
+      final l = runner(
+        users: 1,
+        loopLimits: 'team:4',
+        refuseStops: [
+          const RefusedWithoutDetail(RefusalWithoutDetail.parentUnowned),
+        ],
+      );
+      final a = admitted(1);
+      final ended = expectLater(l.run, throwsA(isA<EntryRefused>()));
+      l.logbook
+        ..add(rulesVersion())
+        ..add(const CaughtUp(null))
+        ..add(a)
+        ..add(unreadable(saidOn(3, trajectoryOf(a))));
+      await ended;
+    },
+  );
+
+  for (final live in [true, false]) {
+    for (final (what, end) in overBy) {
+      test('one whose trajectory is over ($what) by an entry it cannot read is '
+          'over, ${live ? 'live' : 'in the replay'}', () async {
+        final l = runner(users: 1, loopLimits: 'team:4');
+        final [a, b] = [admitted(1), admitted(2)];
+        if (live) {
+          l.logbook
+            ..add(rulesVersion())
+            ..add(const CaughtUp(null))
+            ..add(a)
+            ..add(b)
+            ..add(unreadable(end(a)));
+        } else {
+          l.logbook
+            ..add(rulesVersion())
+            ..add(a)
+            ..add(assigned(trajectoryOf(a), missionOf(a), 1))
+            ..add(b)
+            ..add(unreadable(end(a)))
+            ..add(const CaughtUp(null));
+        }
+        await pumpEventQueue();
+        expect(l.machine.calls, contains('stop hart-loop-1'));
+        expect(
+          UsersAssignedToTrajectory.parse(l.sent.last.body)?.trajectory,
+          trajectoryOf(b),
+        );
+        expect(l.machine.calls.last, 'start hart-loop-1');
+
+        // Nothing is left of it for an event it cannot read to stop.
+        l.sent.clear();
+        l.logbook.add(unreadable(saidOn(3, trajectoryOf(a))));
+        await pumpEventQueue();
+        expect(l.sent, isEmpty);
+
+        await l.logbook.close();
+        await l.run;
+      });
+    }
+  }
+
+  for (final (what, bad) in [
+    ('event', unreadable(saidOn(3, trajectoryOf(admitted(1))))),
+    ('close', unreadable(closedByOperator(admitted(1)))),
+  ]) {
+    test('an unreadable $what naming nothing the logbook started stops it, '
+        'naming the entry', () async {
+      final l = runner(users: 1, loopLimits: 'team:4');
+      final stopped = expectLater(
+        l.run,
+        throwsA(isA<EntryUnreadable>().having((e) => e.entry, 'entry', bad.id)),
+      );
+      l.logbook
+        ..add(rulesVersion())
+        ..add(bad);
+      await stopped;
+    });
+  }
+
+  test('an unreadable end of a mission with no trajectory stops '
+      'nothing', () async {
+    final l = runner(users: 1, loopLimits: 'team:4');
+    l.logbook
+      ..add(rulesVersion())
+      ..add(const CaughtUp(null))
+      ..add(unreadable(ended(missionOf(admitted(1)))))
+      ..add(admitted(2));
+    await pumpEventQueue();
+    expect(l.machine.calls.last, 'start hart-loop-1');
+
+    await l.logbook.close();
+    await l.run;
+  });
 
   test('users assigned to a start it cannot read, in another mission, stop '
       'it, naming the assignment', () async {

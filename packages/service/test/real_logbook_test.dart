@@ -18,7 +18,10 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         SourceMessageId,
         UserSaid;
 import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
-    show UsersAssignedToTrajectory, WaitingToStart;
+    show
+        TrajectoryStoppedAtUnreadableEntry,
+        UsersAssignedToTrajectory,
+        WaitingToStart;
 import 'package:is_deck_chief_service/is_deck_chief_service.dart';
 import 'package:is_docking_station_entries/is_docking_station_entries.dart'
     show
@@ -59,6 +62,7 @@ void main() {
         DockingStationEntryKind.eventAdmittedToMission,
         UsersAssignedToTrajectory.kind,
         WaitingToStart.kind,
+        TrajectoryStoppedAtUnreadableEntry.kind,
         ActionProposedByAgentLoop.kind,
         Kind.flightDirectorDecisionOnAction,
       ])
@@ -70,7 +74,9 @@ void main() {
       SenderTable.parse(
         utf8.encode(
           '$uid ${writes.join(' ')}\n'
-          'reads: $uid ${reads.join(' ')}\n',
+          'reads: $uid ${reads.join(' ')}\n'
+          'attaches-as: ${TrajectoryStoppedAtUnreadableEntry.kind.name} '
+          '$uid\n',
         ),
       ),
       File('${tmp.path}/write.sock'),
@@ -99,8 +105,8 @@ void main() {
 
   Uint8List json(JsonObject object) => utf8.encode(jsonEncode(object));
 
-  test('brings up an admitted trajectory and feeds its loop its own proposal, '
-      "and is never sent the flight director's decision on it", () async {
+  // A rules version, and the admission that starts a trajectory under it.
+  Future<ObjectId> admitATrajectory() async {
     await write(
       DockingStationEntryKind.rulesVersion,
       json(
@@ -151,7 +157,12 @@ void main() {
         ),
       ),
     );
-    final admitted = await write(admittedKind, admission);
+    return write(admittedKind, admission);
+  }
+
+  test('brings up an admitted trajectory and feeds its loop its own proposal, '
+      "and is never sent the flight director's decision on it", () async {
+    final admitted = await admitATrajectory();
 
     final machine = _LoopStarted();
     final received = <Kind>[];
@@ -218,6 +229,54 @@ void main() {
     await feed.cancel();
   });
 
+  test('records a stop attached to the trajectory, which an allow can then '
+      'decide on', () async {
+    final admitted = await admitATrajectory();
+    final machine = _LoopStarted();
+    final stop = Completer<ObjectId>();
+    final ended = runDeckChief(
+      subscribe: (kinds) => reader.subscribe(kinds: kinds),
+      send: (kind, previous, body) async {
+        final id = await write(kind, body, previous: previous);
+        if (kind == TrajectoryStoppedAtUnreadableEntry.kind) stop.complete(id);
+        return id;
+      },
+      usersToHandOut: NumberedUsersBox(
+        agency: Agency.parse('hart')!,
+        loopUsersAndSuitsEach: 1,
+        wipeSuit: (_) async {},
+      ),
+      router: TrajectoryRouter(),
+      deliver: (_, _) {},
+      loopLimits: LoopLimitPerModelAccount.parse('team:1')!,
+      machine: machine,
+      say: printOnFailure,
+    );
+    // Closing the logbook at the end cuts the subscription off.
+    unawaited(ended.then<void>((_) {}, onError: (Object _) {}));
+    await machine.started.future;
+
+    machine.stopped.clear(); // what ran before it started
+    // An event on it, with no more than the logbook itself needs.
+    await write(
+      DockingStationEntryKind.eventAdmittedToMission,
+      utf8.encode('{"event":"${'2' * 64}","trajectory":"${admitted.hex}"}'),
+    );
+    await write(
+      Kind.flightDirectorDecisionOnAction,
+      DecisionBody(
+        await stop.future,
+        AllowHead(
+          DriverName.parse('web')!,
+          DateTime.utc(2100),
+          reads: const {},
+        ),
+        utf8.encode('tell the person'),
+      ).encode(),
+    );
+    expect(machine.stopped, ['hart-loop-1', 'hart-suit-1']);
+  });
+
   test('may not read the decisions its sender table leaves out', () async {
     await expectLater(
       reader.subscribe(kinds: {Kind.flightDirectorDecisionOnAction}),
@@ -230,16 +289,18 @@ void main() {
 /// started.
 final class _LoopStarted implements StartsAndStopsTrajectoryProcesses {
   final started = Completer<void>();
+  final stopped = <String>[];
 
   @override
   Future<void> openSuitPrograms(Suit suit, ProgramsNetwork network) async {}
 
   @override
-  Future<void> closeSuitPrograms(Suit suit) async {}
+  Future<void> closeSuitPrograms(Suit suit) async => stopped.add(suit.name);
 
   @override
   Future<void> startTrajectoryLoop(LoopUser user) async => started.complete();
 
   @override
-  Future<void> stopTrajectoryLoop(LoopUser user) async {}
+  Future<void> stopTrajectoryLoop(LoopUser user) async =>
+      stopped.add(user.name);
 }

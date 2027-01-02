@@ -70,7 +70,22 @@ is brought up oldest first. A new rules version never stops a running loop.
   it can read, recorded once as `holding-new-starts`
   (`{"rulesVersion": <hex>}`). Trajectories that have users run on, and a new
   one waits.
-- **Any other entry of a kind it reads**: it stops, with exit status 65.
+- **An event on a trajectory** (something said, a change, a verdict): that
+  trajectory's loop and programs are stopped and never started again, and the
+  rest carry on. It keeps its users until it is closed, but no longer counts
+  against an account's limit. Recorded once both have stopped, as
+  `trajectory-stopped-at-unreadable-entry`, attached to its
+  `users-assigned-to-trajectory` entry. If it had no users yet, it is recorded
+  as `refused-at-start` instead.
+- **A trajectory's close, or a mission's end**, whose trajectory or mission it
+  can read: it is taken as the close or the end.
+- **Any other entry of a kind it reads**, or an event or a close naming a
+  trajectory the logbook never started: it stops, with exit status 65.
+
+The sender table must let `deck-chief`, and no other user, write
+`trajectory-stopped-at-unreadable-entry`, and say it may attach it:
+
+    attaches-as: trajectory-stopped-at-unreadable-entry is-<agency>-deck-chief
 
 ## The `users-assigned-to-trajectory` entry
 
