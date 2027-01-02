@@ -1,5 +1,5 @@
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
-    show ActionProposedByAgentLoop, HistorySummaryAsked;
+    show ActionProposedByAgentLoop, HistorySummaryAsked, RefusalNoticeAsked;
 import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
     show UsersAssignedToTrajectory, WaitingToStart;
 import 'package:is_docking_station_entries/trajectory_followers.dart'
@@ -19,5 +19,6 @@ final Set<Kind> kindsTheDeckChiefReads = Set.unmodifiable({
   WaitingToStart.kind,
   ActionProposedByAgentLoop.kind,
   HistorySummaryAsked.kind,
+  RefusalNoticeAsked.kind,
   Kind.outcomeOfProposedAction,
 });
