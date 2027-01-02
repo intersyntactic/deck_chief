@@ -66,9 +66,7 @@ void main() {
     ];
     final reads = [for (final kind in kindsTheDeckChiefReads) kind.name];
     service = await LogbookService.start(
-      LogbookService.openRecord(
-        await Directory('${tmp.path}/record').create(),
-      )!,
+      await Directory('${tmp.path}/record').create(),
       SenderTable.parse(
         utf8.encode(
           '$uid ${writes.join(' ')}\n'
