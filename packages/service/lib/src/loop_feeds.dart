@@ -9,11 +9,13 @@ import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabular
     show LoopUser;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 
+import 'kinds_the_deck_chief_reads.dart';
 import 'trajectory_router.dart';
 
 /// Each loop's only way into the logbook: a socket at
 /// `<dir>/<loop user>/feed.sock` that answers the logbook's `subscribe`
 /// with the entries of the trajectory that loop user holds, and no other's.
+/// A kind the deck chief doesn't read is refused, since none would ever come.
 /// The directory's group is the loop user's, so only it can connect.
 final class LoopFeeds {
   LoopFeeds({
@@ -97,6 +99,10 @@ final class LoopFeeds {
         final parsed = names.split(',').map(Kind.parse).toList();
         if (parsed.contains(null)) return _refuse(socket, 'kinds');
         kinds = {for (final kind in parsed) kind!};
+        if (kinds.difference(kindsTheDeckChiefReads).firstOrNull
+            case final kind?) {
+          return _refuse(socket, 'kind not fed: ${kind.name}');
+        }
       case ['subscribe', _, 'from', _]:
         return _refuse(socket, 'only from start');
       default:

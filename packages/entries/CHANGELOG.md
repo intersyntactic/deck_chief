@@ -1,3 +1,9 @@
+## 0.5.0
+
+- `is_logbook_vocabulary` ^0.12.0, whose `Kind` is a different Dart type from
+  0.11's, so a reader moves both together. The entries and their JSON are
+  unchanged.
+
 ## 0.4.0
 
 - `is_trajectory_os_user_vocabulary` ^0.4.0: a loop user or suit is named

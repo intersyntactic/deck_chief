@@ -3,6 +3,7 @@
 /// each handout.
 library;
 
+export 'src/kinds_the_deck_chief_reads.dart';
 export 'src/loop_feeds.dart';
 export 'src/loop_limit_per_model_account.dart';
 export 'src/run.dart';

@@ -7,11 +7,12 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
+    show ActionProposedByAgentLoop;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart'
     show
         AdmissionDecision,
         CallSettingsChosen,
-        DeliveryItem,
         DockingStationEntryKind,
         JoinIntoMission,
         MissionEnded,
@@ -19,6 +20,7 @@ import 'package:is_docking_station_entries/is_docking_station_entries.dart'
         RelayedEventUnreadable,
         SaidOnTrajectory,
         SaidStartsTrajectory,
+        ShownMessageJudgedOnTrajectory,
         StartsMission,
         TrajectoryClosedBecausePersonAsked,
         TrajectoryClosedByOperator,
@@ -26,8 +28,11 @@ import 'package:is_docking_station_entries/is_docking_station_entries.dart'
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
+        ApprovalCardSecret,
+        CardButton,
         ConversationKind,
         ReceivedText,
+        ServerAssignedMessageId,
         SourceMessageId,
         UserSaid;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
@@ -37,6 +42,7 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
         EventKey,
         MessageSaid,
         PersonAskedToCloseTrajectory,
+        ShownMessageJudged,
         WhetherForTheAgent,
         WhetherSaidByAPerson;
 import 'package:is_flight_rules/is_flight_rules.dart'
@@ -54,7 +60,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, Subscribed;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show Effort, ModelAndAccount, ModelName;
+    show Effort, ModelAndAccount, ModelName, ModelTextPiece, ModelTextRetracted;
 import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_deck_chief_service/is_deck_chief_service.dart';
 import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
@@ -73,7 +79,8 @@ import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
 import 'package:test/test.dart';
 
 void main() {
-  final turn = Kind.parse('turn')!;
+  // A kind a loop writes and reads back.
+  final turn = ActionProposedByAgentLoop.kind;
   Entry entry(
     Kind kind,
     ObjectId? previous,
@@ -172,10 +179,10 @@ void main() {
   final person = ActorId.parse('teams:t/p')!;
   final channel = AddressInExternalSystem.parse('teams:19:x')!;
 
-  // The relayed event numbered [n], alone in its delivery. [n] keeps each
-  // decision's bytes, and so its ids, its own.
-  DeliveryItem event(int n) =>
-      DeliveryItem.first(ObjectId.parse(n.toRadixString(16).padLeft(64, '0'))!);
+  // The relayed event numbered [n]. [n] keeps each decision's bytes, and so
+  // its ids, its own.
+  ObjectId event(int n) =>
+      ObjectId.parse(n.toRadixString(16).padLeft(64, '0'))!;
 
   // [decision] as the docking station writes it.
   Entry decided(AdmissionDecision decision) {
@@ -220,6 +227,27 @@ void main() {
       translatedEvent: saidIn(n),
       trajectory: trajectory,
       startsTurn: true,
+    ),
+  );
+
+  // The person pressing [button] on an approval card posted on [trajectory],
+  // numbered [n].
+  Entry pressedOn(int n, TrajectoryId trajectory, CardButton button) => decided(
+    ShownMessageJudgedOnTrajectory(
+      event(n),
+      by: DecidedBy.rules,
+      translatedEvent: ShownMessageJudged(
+        addressInExternalSystem: AddressInExternalSystem.parse(threadOf(n))!,
+        containingAddress: channel,
+        addressedTo: null,
+        postEndpoint: null,
+        from: person,
+        key: EventKey.parse('invoke:$n')!,
+        to: ServerAssignedMessageId.parse('1700000000000')!,
+        approvalCardSecretSha256: ApprovalCardSecret.parse('e' * 64)!.sha256,
+        button: button,
+      ),
+      trajectory: trajectory,
     ),
   );
 
@@ -307,7 +335,13 @@ void main() {
     final scheduled = <(Duration, void Function())>[];
     final router = TrajectoryRouter();
     final run = runDeckChief(
-      subscribe: () => logbook.stream,
+      // As the logbook does, it sends only the kinds subscribed to.
+      subscribe: (kinds) => logbook.stream.where(
+        (item) => switch (item) {
+          Entry(:final kind) => kinds.contains(kind),
+          CaughtUp() => true,
+        },
+      ),
       send: (kind, previous, body) async {
         final e = entry(kind, previous, body);
         sent.add(e);
@@ -458,6 +492,56 @@ void main() {
     await l.logbook.close();
     await l.run;
   });
+
+  for (final button in CardButton.values) {
+    test('a press of ${button.wire} on an approval card goes to the loop of '
+        'the trajectory it was posted on', () async {
+      final l = runner(users: 1, loopLimits: 'team:4');
+      final start = admitted(1);
+      l.logbook
+        ..add(rulesVersion())
+        ..add(start)
+        ..add(const CaughtUp(null));
+      await pumpEventQueue();
+      final trajectory = trajectoryOf(start);
+      final press = pressedOn(2, trajectory, button);
+      l.logbook.add(press);
+      await pumpEventQueue();
+      expect(l.delivered.last, (trajectory, press));
+
+      await l.logbook.close();
+      await l.run;
+    });
+  }
+
+  test(
+    "a flight director's decision and a model's streamed text, stamped "
+    'with a live trajectory, reach neither its loop nor its history',
+    () async {
+      final l = runner(users: 1, loopLimits: 'team:4');
+      final start = admitted(1);
+      l.logbook
+        ..add(rulesVersion())
+        ..add(start)
+        ..add(const CaughtUp(null));
+      await pumpEventQueue();
+      final trajectory = trajectoryOf(start);
+      final before = l.router.history(trajectory);
+      for (final kind in [
+        Kind.flightDirectorDecisionOnAction,
+        ModelTextPiece.kind,
+        ModelTextRetracted.kind,
+      ]) {
+        l.logbook.add(entry(kind, null, Uint8List(0), on: trajectory));
+      }
+      await pumpEventQueue();
+      expect(l.router.history(trajectory), before);
+      expect(l.delivered, hasLength(1), reason: 'its users-assigned alone');
+
+      await l.logbook.close();
+      await l.run;
+    },
+  );
 
   test("a loop's entry holding characters JSON text may not is handed on as "
       'written, and stops nothing', () async {
@@ -1076,6 +1160,41 @@ void main() {
     expect(l.machine.calls, isEmpty);
   });
 
+  // A rules version whose body is [json].
+  Entry rulesVersionOf(String json) => entry(
+    DockingStationEntryKind.rulesVersion,
+    null,
+    Uint8List.fromList(utf8.encode(json)),
+  );
+
+  test('a v6 rules table and a makeup with a run tool, as JSON, are read and '
+      'the trajectory brought up', () async {
+    final l = runner(users: 1, loopLimits: 'team:4,claude:4');
+    l.logbook
+      ..add(rulesVersionOf(_rulesTableV6))
+      ..add(admitted(1, madeUpOf: JsonObject.decode(_makeupWithRunTool)))
+      ..add(const CaughtUp(null));
+    await pumpEventQueue();
+    expect(kindsOf(l.sent), ['users-assigned-to-trajectory']);
+    expect(l.machine.calls.last, 'start hart-loop-1');
+
+    await l.logbook.close();
+    await l.run;
+  });
+
+  test('a v5 rules table stops it, naming the entry', () async {
+    final l = runner(users: 1, loopLimits: 'team:4');
+    final old = rulesVersionOf(
+      _rulesTableV6.replaceFirst('"format": "v6"', '"format": "v5"'),
+    );
+    final stopped = expectLater(
+      l.run,
+      throwsA(isA<EntryUnreadable>().having((e) => e.entry, 'entry', old.id)),
+    );
+    l.logbook.add(old);
+    await stopped;
+  });
+
   test('a start before any rules version stops it, naming the entry', () async {
     final l = runner(users: 1, loopLimits: 'team:4');
     final early = admitted(1);
@@ -1205,3 +1324,136 @@ final class _Machine implements StartsAndStopsTrajectoryProcesses {
     }
   }
 }
+
+/// A rules table as the operator's command writes it: a settings choice, a
+/// post, a fetch saved to a file, and a program run that builds a file.
+const _rulesTableV6 = r'''
+{
+  "format": "v6",
+  "askWhetherToGoOn": "Go on for {rounds} more rounds?",
+  "startingModel": {"account": "team", "model": "m"},
+  "people": {"nick": ["teams:t/p"]},
+  "refusalNotices": [],
+  "noticeLimits": [],
+  "replyLengths": [],
+  "postShapes": {
+    "slack_message": {
+      "platform": "slack",
+      "driver": "web-driver",
+      "webRequests": {
+        "address": {
+          "base": {"literal": "https://slack.com/api/"},
+          "segments": [{"literal": "chat.postMessage"}]
+        },
+        "response": {"createdAt":["ts"],"refusingStatuses":[429]}
+      },
+      "post": {
+        "body": {
+          "object": {
+            "channel": {"pinned": "channel"},
+            "thread_ts": {"pinned": "thread_ts"},
+            "text": {
+              "place": {"name": "text", "takes": "text", "mayBeLeftOut": false}
+            }
+          }
+        },
+        "maxRequestsPerPost": 3
+      }
+    }
+  },
+  "rules": [
+    {
+      "name": "nick-claude",
+      "who": {"person": "nick"},
+      "where": "anywhere",
+      "allows": {
+        "kind": "chooseCallSettings",
+        "account": "claude",
+        "models": ["m"],
+        "effort": {"upTo": "high"}
+      }
+    },
+    {
+      "name": "posts-on-slack",
+      "where": "anywhere",
+      "allows": {
+        "kind": "post",
+        "goesAs": {"kind": "account", "account": "hart-bot"},
+        "shape": "slack_message"
+      },
+      "needsFirst": "nothing"
+    },
+    {
+      "name": "saves-docx",
+      "where": "anywhere",
+      "allows": {
+        "kind": "fetch",
+        "grant": {
+          "from": {
+            "kind": "pathsMatching",
+            "origin": "https://graph.microsoft.com",
+            "patterns": [
+              {
+                "path": "/v1.0/drives/b!d_1/items/01R:/{name}:/content",
+                "queryOptions": []
+              }
+            ]
+          },
+          "goesAs": {"kind": "account", "account": "reader"},
+          "keeps": {"rule": "wholeBody"},
+          "savesToFile": {"mostBytes": 8388608}
+        }
+      },
+      "needsFirst": {
+        "okayFrom": {"who": {"person": "nick"}, "answerWithinSeconds": 3600}
+      }
+    },
+    {
+      "name": "builds-docx",
+      "where": "anywhere",
+      "allows": {
+        "kind": "runProgram",
+        "grant": {
+          "program": "markdown_to_docx",
+          "stdin": {"kind": "text", "mostBytes": 65536},
+          "flags": [],
+          "stdout": {
+            "kind": "builtFile",
+            "mostBytes": 4194304,
+            "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          }
+        }
+      },
+      "needsFirst": "nothing"
+    }
+  ]
+}
+''';
+
+/// A makeup as an operator's file spells it, giving one tool that runs a
+/// program.
+const _makeupWithRunTool = r'''
+{
+  "programsNetwork": "noNetworkOfTheirOwn",
+  "programsItMayRun": ["markdown_to_docx"],
+  "programsItNeeds": ["markdown_to_docx"],
+  "givenTools": [
+    {
+      "name": "write_docx",
+      "description": "Writes a Word document.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "steps": [
+        "propose",
+        "run",
+        "markdown_to_docx",
+        {"recordOf": {"entries": {"stdin": "# Hi"}}}
+      ]
+    }
+  ]
+}
+''';
